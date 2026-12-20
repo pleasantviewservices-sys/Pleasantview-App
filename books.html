@@ -1670,7 +1670,7 @@ var custOption = function custOption(c) {
 };
 // "Billed To" lines on invoices, emails and PDFs. A numbered / legal company, when set, is the billing entity.
 var billToLines = function billToLines(c) {
-  return !c ? [] : (c.useBilling && c.billingName ? [c.name, c.billingName, c.billingAddress || c.address] : [c.name, c.business, c.address]).filter(Boolean);
+  return !c ? [] : (c.useBilling && c.billingName ? [c.billingName + (c.business || c.name ? " (" + (c.business || c.name) + ")" : ""), c.billingAddress || c.address] : [c.name, c.business, c.address]).filter(Boolean);
 };
 
 // ── Email (sent through the Supabase "send-invoice" function) ───────────────
@@ -1789,15 +1789,15 @@ function invoiceEmailHtml(_ref) {
     var extra = arguments.length > 2 && arguments[2] !== undefined ? arguments[2] : "";
     return "<tr><td align=\"right\" style=\"padding:3px 18px 3px 0;".concat(extra, "\">").concat(label, "</td><td align=\"right\" style=\"padding:3px 0;width:90px;").concat(extra, "\">").concat(val, "</td></tr>");
   };
-  return "<div style=\"font-family:Arial,Helvetica,sans-serif;font-size:14px;color:#16191c;max-width:620px;margin:0 auto;padding:8px\">\n".concat(intro ? "<div style=\"margin-bottom:22px;line-height:1.5\">".concat(br(intro), "</div>") : "", "\n<table width=\"100%\" cellpadding=\"0\" cellspacing=\"0\"><tr><td><img src=\"cid:logo\" alt=\"\" height=\"80\" style=\"height:80px;display:block\"></td><td align=\"right\" style=\"font-size:13px;line-height:1.5\">").concat(br([s.businessName, s.phone, s.address, s.email].filter(Boolean).join("\n")), "</td></tr></table>\n<table width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"margin:22px 0 18px;font-size:13px;line-height:1.5\"><tr valign=\"top\">\n<td width=\"30%\"><div style=\"color:").concat(g, "\">Billed To</div>").concat(br(billToLines(cust).join("\n")), "</td>\n<td width=\"25%\"><div style=\"color:").concat(g, "\">Date of Issue</div>").concat(mdy(inv.issueDate), "<div style=\"color:").concat(g, ";margin-top:8px\">Due Date</div>").concat(mdy(inv.dueDate), "</td>\n<td width=\"25%\"><div style=\"color:").concat(g, "\">Invoice Number</div>").concat(esc(inv.number.replace("-", " - "))).concat(inv.reference ? "<div style=\"color:".concat(g, ";margin-top:8px\">Reference</div>").concat(esc(inv.reference)) : "", "</td>\n<td align=\"right\"><div style=\"color:").concat(g, "\">Amount Due (CAD)</div><div style=\"font-size:26px\">").concat(money(c.balance), "</div></td></tr></table>\n<table width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"border-top:3px solid ").concat(g, ";font-size:13px\"><tr style=\"color:").concat(g, "\"><td style=\"padding:10px 0\">Description</td><td align=\"right\">Rate</td><td align=\"right\" style=\"padding-left:14px\">Qty</td><td align=\"right\" style=\"padding-left:14px\">Line Total</td></tr>").concat(rows, "</table>\n<table align=\"right\" cellpadding=\"0\" cellspacing=\"0\" style=\"margin-top:16px;font-size:13px\">").concat(tot("Subtotal", money(c.subtotal).replace("$", ""))).concat(c.disc > 0 ? tot("Discount", "-" + money(c.disc).replace("$", "")) : "").concat(inv.taxOn ? tot("HST (".concat(esc(inv.taxRate), "%)"), money(c.tax).replace("$", "")) : "").concat(tot("Total", money(c.total).replace("$", ""), "border-top:1px solid #ccc;padding-top:8px")).concat(c.paid > 0 ? tot("Amount Paid", money(c.paid).replace("$", "")) : "").concat(tot("Amount Due (CAD)", money(c.balance), "color:".concat(g, ";border-top:3px solid #ddd;padding-top:8px")), "</table>\n<div style=\"clear:both\"></div>\n<div style=\"margin-top:28px;font-size:13px;line-height:1.5\"><div style=\"color:").concat(g, "\">Notes</div>").concat(inv.notes ? "<p style=\"margin:4px 0 10px\">".concat(br(inv.notes), "</p>") : "").concat(s.paymentInfo ? "<p style=\"margin:4px 0 10px\">".concat(br(s.paymentInfo), "</p>") : "").concat(s.hstNumber ? "<p style=\"margin:4px 0\">HST# ".concat(esc(s.hstNumber), "</p>") : "", "</div>\n</div>");
+  return "<div style=\"font-family:Arial,Helvetica,sans-serif;font-size:14px;color:#16191c;max-width:620px;margin:0 auto;padding:8px\">\n".concat(intro ? "<div style=\"margin-bottom:22px;line-height:1.5\">".concat(br(intro), "</div>") : "", "\n<table width=\"100%\" cellpadding=\"0\" cellspacing=\"0\"><tr><td style=\"padding:10px 0 0 40px\"><img src=\"cid:logo\" alt=\"\" height=\"110\" style=\"height:110px;display:block\"></td><td align=\"right\" style=\"font-size:13px;line-height:1.5\">").concat(br([s.businessName, s.phone, s.address].filter(Boolean).join("\n")), "</td></tr></table>\n<table width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"margin:60px 0 18px;font-size:13px;line-height:1.5\"><tr valign=\"top\">\n<td width=\"30%\"><div style=\"color:").concat(g, "\">Billed To</div>").concat(br(billToLines(cust).join("\n")), "</td>\n<td width=\"25%\"><div style=\"color:").concat(g, "\">Date of Issue</div>").concat(mdy(inv.issueDate), "<div style=\"color:").concat(g, ";margin-top:8px\">Due Date</div>").concat(mdy(inv.dueDate), "</td>\n<td width=\"25%\"><div style=\"color:").concat(g, "\">Invoice Number</div>").concat(esc(inv.number.replace("-", " - "))).concat(inv.reference ? "<div style=\"color:".concat(g, ";margin-top:8px\">Reference</div>").concat(esc(inv.reference)) : "", "</td>\n<td align=\"right\"><div style=\"color:").concat(g, "\">Amount Due (CAD)</div><div style=\"font-size:26px\">").concat(money(c.balance), "</div></td></tr></table>\n<table width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"border-top:3px solid ").concat(g, ";font-size:13px\"><tr style=\"color:").concat(g, "\"><td style=\"padding:10px 0\">Description</td><td align=\"right\">Rate</td><td align=\"right\" style=\"padding-left:14px\">Qty</td><td align=\"right\" style=\"padding-left:14px\">Line Total</td></tr>").concat(rows, "</table>\n<table align=\"right\" cellpadding=\"0\" cellspacing=\"0\" style=\"margin-top:16px;font-size:13px\">").concat(tot("Subtotal", money(c.subtotal).replace("$", ""))).concat(c.disc > 0 ? tot("Discount", "-" + money(c.disc).replace("$", "")) : "").concat(inv.taxOn ? tot("HST (".concat(esc(inv.taxRate), "%)"), money(c.tax).replace("$", "")) : "").concat(tot("Total", money(c.total).replace("$", ""), "border-top:1px solid #ccc;padding-top:8px")).concat(tot("Amount Paid", money(c.paid).replace("$", ""))).concat(tot("Amount Due (CAD)", money(c.balance), "color:".concat(g, ";border-top:3px double #ccc;padding-top:8px")), "</table>\n<div style=\"clear:both\"></div>\n<div style=\"margin-top:28px;font-size:13px;line-height:1.5\"><div style=\"color:").concat(g, "\">Notes</div>").concat(inv.notes ? "<p style=\"margin:4px 0 10px\">".concat(br(inv.notes), "</p>") : "").concat(s.paymentInfo ? "<p style=\"margin:4px 0 10px\">".concat(br(s.paymentInfo), "</p>") : "").concat(s.hstNumber ? "<p style=\"margin:4px 0\">HST# ".concat(esc(s.hstNumber), "</p>") : "", "</div>\n</div>");
 }
 
 // ── PDF (real text, built in the browser with jsPDF) ─────────────────────────
-function makeInvoicePdf(_ref2) {
-  var inv = _ref2.inv,
-    cust = _ref2.cust,
-    s = _ref2.s,
-    c = _ref2.c;
+function makeInvoicePdf(_ref) {
+  var inv = _ref.inv,
+    cust = _ref.cust,
+    s = _ref.s,
+    c = _ref.c;
   var jsPDF = window.jspdf.jsPDF;
   var doc = new jsPDF({
     unit: "pt",
@@ -1805,7 +1805,7 @@ function makeInvoicePdf(_ref2) {
     compress: true
   });
   var W = 612,
-    M = 54,
+    M = 50,
     R = W - M,
     G = [46, 125, 79],
     K = [22, 25, 28];
@@ -1815,8 +1815,9 @@ function makeInvoicePdf(_ref2) {
   var t = function t(txt, x, y) {
     var o = arguments.length > 3 && arguments[3] !== undefined ? arguments[3] : {};
     doc.setFont("helvetica", o.bold ? "bold" : "normal");
-    doc.setFontSize(o.size || 10);
-    doc.setTextColor.apply(doc, _toConsumableArray(o.color || K));
+    doc.setFontSize(o.size || 10.5);
+    var col = o.color || K;
+    doc.setTextColor(col[0], col[1], col[2]);
     doc.text(String(txt), x, y, {
       align: o.align || "left",
       maxWidth: o.maxWidth
@@ -1830,62 +1831,60 @@ function makeInvoicePdf(_ref2) {
     return y + arr.filter(Boolean).length * 14;
   };
   try {
-    doc.addImage(LOGO_URL, "PNG", M, 44, 80 * 319 / 360 * 1.0, 80);
-  } catch (_unused6) {}
-  var addr = [s.businessName, s.phone].concat(_toConsumableArray(String(s.address || "").split("\n")), [s.email]);
-  lines(addr, R, 62, {
+    doc.addImage(LOGO_URL, "PNG", 98, 54, 114 * 319 / 360, 114);
+  } catch (_unused) {}
+  var addr = [s.businessName, s.phone].concat(String(s.address || "").split("\n"));
+  lines(addr, R, 48.5, {
     align: "right"
   });
-  // details row
-  var y = 170;
+  var y = 236;
   t("Billed To", M, y, {
     color: G
   });
   lines(billToLines(cust).flatMap(function (l) {
     return String(l).split("\n");
-  }), M, y + 15, {});
-  t("Date of Issue", 232, y, {
+  }), M, y + 14, {});
+  t("Date of Issue", 234, y, {
     color: G
   });
-  t(mdy(inv.issueDate), 232, y + 15);
-  t("Due Date", 232, y + 42, {
+  t(mdy(inv.issueDate), 234, y + 14);
+  t("Due Date", 234, y + 39, {
     color: G
   });
-  t(mdy(inv.dueDate), 232, y + 57);
-  t("Invoice Number", 354, y, {
+  t(mdy(inv.dueDate), 234, y + 53);
+  t("Invoice Number", 347, y, {
     color: G
   });
-  t(inv.number.replace("-", " - "), 354, y + 15);
+  t(inv.number.replace("-", " - "), 347, y + 14);
   if (inv.reference) {
-    t("Reference", 354, y + 42, {
+    t("Reference", 347, y + 39, {
       color: G
     });
-    t(inv.reference, 354, y + 57, {
-      maxWidth: 110
+    t(inv.reference, 347, y + 53, {
+      maxWidth: 120
     });
   }
   t("Amount Due (CAD)", R, y, {
     color: G,
     align: "right"
   });
-  t(money(c.balance), R, y + 30, {
-    size: 24,
+  t(money(c.balance), R, y + 27, {
+    size: 27,
     align: "right"
   });
-  // table
-  y = 265;
-  doc.setDrawColor.apply(doc, G);
+  var top = y + 95;
+  doc.setDrawColor(G[0], G[1], G[2]);
   doc.setLineWidth(2.5);
-  doc.line(M, y, R, y);
-  y += 20;
+  doc.line(M, top, R, top);
+  y = top + 19.5;
   t("Description", M, y, {
     color: G
   });
-  t("Rate", 400, y, {
+  t("Rate", 411, y, {
     color: G,
     align: "right"
   });
-  t("Qty", 450, y, {
+  t("Qty", 486, y, {
     color: G,
     align: "right"
   });
@@ -1895,11 +1894,11 @@ function makeInvoicePdf(_ref2) {
   });
   doc.setDrawColor(210, 210, 210);
   doc.setLineWidth(0.7);
-  y += 14;
+  y = top + 34.7;
   inv.lines.filter(function (l) {
     return l.desc || l.rate;
   }).forEach(function (l) {
-    var d = doc.splitTextToSize(String(l.desc || ""), 270);
+    var d = doc.splitTextToSize(String(l.desc || ""), 290);
     var h = Math.max(d.length * 13, inv.taxOn ? 26 : 13);
     if (y + h + 140 > 760) {
       doc.addPage();
@@ -1908,27 +1907,27 @@ function makeInvoicePdf(_ref2) {
     d.forEach(function (ln, i) {
       return t(ln, M, y + 14 + i * 13);
     });
-    t(money(parseFloat(l.rate) || 0), 400, y + 14, {
+    t(money(parseFloat(l.rate) || 0), 411, y + 14, {
       align: "right"
     });
-    if (inv.taxOn) t("+HST", 400, y + 26, {
-      size: 8,
+    if (inv.taxOn) t("+HST", 411, y + 26, {
+      size: 8.5,
       align: "right"
     });
-    t(l.qty, 450, y + 14, {
+    t(l.qty, 486, y + 14, {
       align: "right"
     });
     t(money((parseFloat(l.qty) || 0) * (parseFloat(l.rate) || 0)), R, y + 14, {
       align: "right"
     });
-    y += h + 18;
-    doc.line(M, y - 4, R, y - 4);
+    var ly = y + h + 10;
+    doc.line(M, ly, R, ly);
+    y = ly + 4;
   });
-  // totals
-  y += 16;
+  y += 33;
   var row = function row(label, val) {
     var o = arguments.length > 2 && arguments[2] !== undefined ? arguments[2] : {};
-    t(label, 408, y, {
+    t(label, 456, y, {
       align: "right",
       color: o.color
     });
@@ -1936,28 +1935,29 @@ function makeInvoicePdf(_ref2) {
       align: "right",
       color: o.color
     });
-    y += 18;
+    y += 17;
   };
   row("Subtotal", money(c.subtotal).replace("$", ""));
   if (c.disc > 0) row("Discount", "-" + money(c.disc).replace("$", ""));
   if (inv.taxOn) row("HST (".concat(inv.taxRate, "%)"), money(c.tax).replace("$", ""));
-  doc.line(300, y - 8, R, y - 8);
-  y += 6;
+  doc.line(306, y - 4, R, y - 4);
+  y += 12;
   row("Total", money(c.total).replace("$", ""));
-  if (c.paid > 0) row("Amount Paid", money(c.paid).replace("$", ""));
-  doc.setLineWidth(2.5);
-  doc.line(300, y - 8, R, y - 8);
-  y += 8;
+  row("Amount Paid", money(c.paid).replace("$", ""));
+  doc.setDrawColor(190, 190, 190);
+  doc.setLineWidth(0.8);
+  doc.line(306, y - 6.4, R, y - 6.4);
+  doc.line(306, y - 4.6, R, y - 4.6);
+  y += 13;
   row("Amount Due (CAD)", money(c.balance), {
     color: G
   });
-  // notes
-  y += 22;
+  y += 16;
   if (inv.notes || s.paymentInfo || s.hstNumber) {
     t("Notes", M, y, {
       color: G
     });
-    y += 15;
+    y += 13.5;
     [inv.notes, s.paymentInfo].filter(Boolean).forEach(function (blk) {
       String(blk).split("\n").forEach(function (ln) {
         doc.splitTextToSize(ln || " ", R - M).forEach(function (w) {
@@ -5156,38 +5156,68 @@ function EmailSheet(_ref29) {
     }
   }, "Open in my mail app instead"))));
 }
-function InvoiceView(_ref30) {
-  var data = _ref30.data,
-    inv = _ref30.inv,
-    ro = _ref30.ro,
-    onRecurring = _ref30.onRecurring,
-    onEdit = _ref30.onEdit,
-    onUpdate = _ref30.onUpdate,
-    onDelete = _ref30.onDelete,
-    onDuplicate = _ref30.onDuplicate,
-    onClose = _ref30.onClose;
+function ownKeys(e, r) { var t = Object.keys(e); if (Object.getOwnPropertySymbols) { var o = Object.getOwnPropertySymbols(e); r && (o = o.filter(function (r) { return Object.getOwnPropertyDescriptor(e, r).enumerable; })), t.push.apply(t, o); } return t; }
+
+
+
+
+
+
+
+
+
+function ownKeys(e, r) { var t = Object.keys(e); if (Object.getOwnPropertySymbols) { var o = Object.getOwnPropertySymbols(e); r && (o = o.filter(function (r) { return Object.getOwnPropertyDescriptor(e, r).enumerable; })), t.push.apply(t, o); } return t; }
+
+
+
+
+
+
+
+
+
+function ownKeys(e, r) { var t = Object.keys(e); if (Object.getOwnPropertySymbols) { var o = Object.getOwnPropertySymbols(e); r && (o = o.filter(function (r) { return Object.getOwnPropertyDescriptor(e, r).enumerable; })), t.push.apply(t, o); } return t; }
+
+
+
+
+
+
+
+
+
+function InvoiceView(_ref) {
+  var data = _ref.data,
+    inv = _ref.inv,
+    ro = _ref.ro,
+    onRecurring = _ref.onRecurring,
+    onEdit = _ref.onEdit,
+    onUpdate = _ref.onUpdate,
+    onDelete = _ref.onDelete,
+    onDuplicate = _ref.onDuplicate,
+    onClose = _ref.onClose;
   var s = data.settings,
     cust = data.customers.find(function (x) {
       return x.id === inv.customerId;
     }) || {};
   var c = calc(inv),
     st = statusOf(inv);
-  var _useState51 = useState(false),
-    _useState52 = _slicedToArray(_useState51, 2),
-    pay = _useState52[0],
-    setPay = _useState52[1];
-  var _useState53 = useState(false),
-    _useState54 = _slicedToArray(_useState53, 2),
-    del = _useState54[0],
-    setDel = _useState54[1];
-  var _useState55 = useState(null),
-    _useState56 = _slicedToArray(_useState55, 2),
-    em = _useState56[0],
-    setEm = _useState56[1];
-  var _useState57 = useState(""),
-    _useState58 = _slicedToArray(_useState57, 2),
-    toast = _useState58[0],
-    setToast = _useState58[1];
+  var _useState = useState(false),
+    _useState2 = _slicedToArray(_useState, 2),
+    pay = _useState2[0],
+    setPay = _useState2[1];
+  var _useState3 = useState(false),
+    _useState4 = _slicedToArray(_useState3, 2),
+    del = _useState4[0],
+    setDel = _useState4[1];
+  var _useState5 = useState(null),
+    _useState6 = _slicedToArray(_useState5, 2),
+    em = _useState6[0],
+    setEm = _useState6[1];
+  var _useState7 = useState(""),
+    _useState8 = _slicedToArray(_useState7, 2),
+    toast = _useState8[0],
+    setToast = _useState8[1];
   var sent = function sent(to, kind, viaMailApp) {
     setEm(null);
     onUpdate(_objectSpread(_objectSpread({}, inv), {}, {
@@ -5204,20 +5234,20 @@ function InvoiceView(_ref30) {
       return setToast("");
     }, 4000);
   };
-  return /*#__PURE__*/React.createElement(Sheet, {
+  return React.createElement(Sheet, {
     title: inv.number,
     onClose: onClose,
     wide: true
-  }, /*#__PURE__*/React.createElement("div", {
+  }, React.createElement("div", {
     style: {
       display: "flex",
       gap: 8,
       flexWrap: "wrap",
       marginBottom: 14
     }
-  }, /*#__PURE__*/React.createElement(Badge, {
+  }, React.createElement(Badge, {
     s: st
-  }), inv.archived && /*#__PURE__*/React.createElement("span", {
+  }), inv.archived && React.createElement("span", {
     style: {
       fontSize: 11,
       fontWeight: 700,
@@ -5227,13 +5257,13 @@ function InvoiceView(_ref30) {
       padding: "2px 8px",
       alignSelf: "center"
     }
-  }, "ARCHIVED"), /*#__PURE__*/React.createElement("span", {
+  }, "ARCHIVED"), React.createElement("span", {
     style: {
       fontSize: 13,
       color: T.dim,
       alignSelf: "center"
     }
-  }, c.balance > 0 && st !== "Draft" ? "".concat(money(c.balance), " outstanding") : "")), toast && /*#__PURE__*/React.createElement("div", {
+  }, c.balance > 0 && st !== "Draft" ? "".concat(money(c.balance), " outstanding") : "")), toast && React.createElement("div", {
     style: {
       background: "rgba(120,180,60,0.12)",
       border: "1px solid rgba(120,180,60,0.35)",
@@ -5243,27 +5273,27 @@ function InvoiceView(_ref30) {
       fontSize: 13,
       marginBottom: 12
     }
-  }, toast), (inv.emails || []).length > 0 && /*#__PURE__*/React.createElement("div", {
+  }, toast), (inv.emails || []).length > 0 && React.createElement("div", {
     style: {
       fontSize: 12,
       color: T.dim,
       marginBottom: 12
     }
   }, (inv.emails || []).slice(-3).map(function (x, i) {
-    return /*#__PURE__*/React.createElement("div", {
+    return React.createElement("div", {
       key: i
     }, x.kind === "reminder" ? "Reminder" : "Emailed", " to ", x.to, " \xB7 ", new Date(x.at).toLocaleDateString("en-CA", {
       month: "short",
       day: "numeric"
     }));
-  })), /*#__PURE__*/React.createElement("div", {
+  })), React.createElement("div", {
     style: {
       display: "grid",
       gridTemplateColumns: "repeat(auto-fit,minmax(130px,1fr))",
       gap: 8,
       marginBottom: 16
     }
-  }, !ro && inv.status === "Draft" && /*#__PURE__*/React.createElement(Btn, {
+  }, !ro && inv.status === "Draft" && React.createElement(Btn, {
     kind: "primary",
     onClick: function onClick() {
       return onUpdate(_objectSpread(_objectSpread({}, inv), {}, {
@@ -5271,42 +5301,42 @@ function InvoiceView(_ref30) {
         sentAt: new Date().toISOString()
       }));
     }
-  }, /*#__PURE__*/React.createElement(Ico, {
+  }, React.createElement(Ico, {
     n: "check",
     size: 16,
     sw: 2.4
-  }), " Mark sent"), !ro && inv.status !== "Draft" && c.balance > 0.005 && /*#__PURE__*/React.createElement(Btn, {
+  }), " Mark sent"), !ro && inv.status !== "Draft" && c.balance > 0.005 && React.createElement(Btn, {
     kind: "primary",
     onClick: function onClick() {
       return setPay(true);
     }
-  }, /*#__PURE__*/React.createElement(Ico, {
+  }, React.createElement(Ico, {
     n: "plus",
     size: 16,
     sw: 2.4
-  }), " Payment"), !ro && /*#__PURE__*/React.createElement(Btn, {
+  }), " Payment"), !ro && React.createElement(Btn, {
     kind: inv.status === "Draft" ? "primary" : undefined,
     onClick: function onClick() {
       return setEm("invoice");
     }
-  }, /*#__PURE__*/React.createElement(Ico, {
+  }, React.createElement(Ico, {
     n: "mail",
     size: 16
-  }), " Email"), !ro && st === "Overdue" && /*#__PURE__*/React.createElement(Btn, {
+  }), " Email"), !ro && st === "Overdue" && React.createElement(Btn, {
     onClick: function onClick() {
       return setEm("reminder");
     }
-  }, /*#__PURE__*/React.createElement(Ico, {
+  }, React.createElement(Ico, {
     n: "mail",
     size: 16
-  }), " Reminder"), /*#__PURE__*/React.createElement(Btn, {
+  }), " Reminder"), React.createElement(Btn, {
     onClick: function onClick() {
       return window.print();
     }
-  }, /*#__PURE__*/React.createElement(Ico, {
+  }, React.createElement(Ico, {
     n: "print",
     size: 16
-  }), " Print"), /*#__PURE__*/React.createElement(Btn, {
+  }), " Print"), React.createElement(Btn, {
     onClick: function onClick() {
       return makeInvoicePdf({
         inv: inv,
@@ -5315,30 +5345,30 @@ function InvoiceView(_ref30) {
         c: c
       }).save("Invoice-".concat(inv.number, ".pdf"));
     }
-  }, /*#__PURE__*/React.createElement(Ico, {
+  }, React.createElement(Ico, {
     n: "download",
     size: 16
-  }), " PDF"), !ro && /*#__PURE__*/React.createElement(Btn, {
+  }), " PDF"), !ro && React.createElement(Btn, {
     onClick: onEdit
-  }, "Edit"), !ro && /*#__PURE__*/React.createElement(Btn, {
+  }, "Edit"), !ro && React.createElement(Btn, {
     onClick: onDuplicate
-  }, "Duplicate"), !ro && /*#__PURE__*/React.createElement(Btn, {
+  }, "Duplicate"), !ro && React.createElement(Btn, {
     onClick: onRecurring
-  }, "Make recurring"), !ro && inv.status !== "Draft" && /*#__PURE__*/React.createElement(Btn, {
+  }, "Make recurring"), !ro && inv.status !== "Draft" && React.createElement(Btn, {
     onClick: function onClick() {
       return onUpdate(_objectSpread(_objectSpread({}, inv), {}, {
         status: "Draft"
       }));
     }
-  }, "Back to draft"), !ro && /*#__PURE__*/React.createElement(Btn, {
+  }, "Back to draft"), !ro && React.createElement(Btn, {
     kind: "danger",
     onClick: function onClick() {
       return setDel(true);
     }
-  }, /*#__PURE__*/React.createElement(Ico, {
+  }, React.createElement(Ico, {
     n: "trash",
     size: 16
-  }), " Delete")), /*#__PURE__*/React.createElement("div", {
+  }), " Delete")), React.createElement("div", {
     className: "invoice-sheet",
     style: {
       background: "#fff",
@@ -5364,254 +5394,255 @@ function InvoiceView(_ref30) {
       padding: "3px 0"
     };
     var addr = [s.address, s.phone].filter(Boolean).join("\n");
-    return /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
+    return React.createElement(React.Fragment, null, React.createElement("div", {
       style: {
         display: "flex",
         justifyContent: "space-between",
         alignItems: "flex-start",
         gap: 16
       }
-    }, /*#__PURE__*/React.createElement("img", {
+    }, React.createElement("img", {
       src: LOGO_URL,
       alt: "",
       style: {
-        height: 96,
+        height: 120,
         width: "auto",
         maxWidth: "45%",
-        objectFit: "contain"
+        objectFit: "contain",
+        margin: "10px 0 0 40px"
       }
-    }), /*#__PURE__*/React.createElement("div", {
+    }), React.createElement("div", {
       style: {
         textAlign: "right",
         whiteSpace: "pre-line"
       }
-    }, s.businessName, "\n", s.phone, s.phone ? "\n" : "", s.address, s.email ? "\n" + s.email : "")), /*#__PURE__*/React.createElement("div", {
+    }, s.businessName, "\n", s.phone, s.phone ? "\n" : "", s.address)), React.createElement("div", {
       style: {
         display: "grid",
         gridTemplateColumns: "repeat(auto-fit,minmax(130px,1fr))",
         gap: "14px 16px",
-        margin: "26px 0 22px"
+        margin: "62px 0 22px"
       }
-    }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
+    }, React.createElement("div", null, React.createElement("div", {
       style: lab
-    }, "Billed To"), /*#__PURE__*/React.createElement("div", {
+    }, "Billed To"), React.createElement("div", {
       style: {
         whiteSpace: "pre-line"
       }
-    }, billToLines(cust).join("\n"))), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
+    }, billToLines(cust).join("\n"))), React.createElement("div", null, React.createElement("div", {
       style: lab
-    }, "Date of Issue"), /*#__PURE__*/React.createElement("div", null, mdy(inv.issueDate)), /*#__PURE__*/React.createElement("div", {
+    }, "Date of Issue"), React.createElement("div", null, mdy(inv.issueDate)), React.createElement("div", {
       style: _objectSpread(_objectSpread({}, lab), {}, {
         marginTop: 10
       })
-    }, "Due Date"), /*#__PURE__*/React.createElement("div", null, mdy(inv.dueDate))), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
+    }, "Due Date"), React.createElement("div", null, mdy(inv.dueDate))), React.createElement("div", null, React.createElement("div", {
       style: lab
-    }, "Invoice Number"), /*#__PURE__*/React.createElement("div", null, inv.number.replace("-", " - ")), inv.reference && /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
+    }, "Invoice Number"), React.createElement("div", null, inv.number.replace("-", " - ")), inv.reference && React.createElement(React.Fragment, null, React.createElement("div", {
       style: _objectSpread(_objectSpread({}, lab), {}, {
         marginTop: 10
       })
-    }, "Reference"), /*#__PURE__*/React.createElement("div", null, inv.reference))), /*#__PURE__*/React.createElement("div", {
+    }, "Reference"), React.createElement("div", null, inv.reference))), React.createElement("div", {
       style: {
         textAlign: "right"
       }
-    }, /*#__PURE__*/React.createElement("div", {
+    }, React.createElement("div", {
       style: lab
-    }, "Amount Due (CAD)"), /*#__PURE__*/React.createElement("div", {
+    }, "Amount Due (CAD)"), React.createElement("div", {
       style: {
         fontSize: 30,
         fontWeight: 500,
         lineHeight: 1.1
       }
-    }, money(c.balance)))), /*#__PURE__*/React.createElement("div", {
+    }, money(c.balance)))), React.createElement("div", {
       style: {
         borderTop: "3px solid #2e7d4f",
         overflowX: "auto"
       }
-    }, /*#__PURE__*/React.createElement("table", {
+    }, React.createElement("table", {
       style: {
         width: "100%",
         borderCollapse: "collapse"
       }
-    }, /*#__PURE__*/React.createElement("thead", null, /*#__PURE__*/React.createElement("tr", {
+    }, React.createElement("thead", null, React.createElement("tr", {
       style: _objectSpread(_objectSpread({}, lab), {}, {
         textAlign: "left"
       })
-    }, /*#__PURE__*/React.createElement("th", {
+    }, React.createElement("th", {
       style: {
         padding: "12px 0",
         fontWeight: 400
       }
-    }, "Description"), /*#__PURE__*/React.createElement("th", {
+    }, "Description"), React.createElement("th", {
       style: {
         textAlign: "right",
         fontWeight: 400
       }
-    }, "Rate"), /*#__PURE__*/React.createElement("th", {
+    }, "Rate"), React.createElement("th", {
       style: {
         textAlign: "right",
         fontWeight: 400,
         paddingLeft: 14
       }
-    }, "Qty"), /*#__PURE__*/React.createElement("th", {
+    }, "Qty"), React.createElement("th", {
       style: {
         textAlign: "right",
         fontWeight: 400,
         paddingLeft: 14
       }
-    }, "Line Total"))), /*#__PURE__*/React.createElement("tbody", null, inv.lines.filter(function (l) {
+    }, "Line Total"))), React.createElement("tbody", null, inv.lines.filter(function (l) {
       return l.desc || l.rate;
     }).map(function (l) {
-      return /*#__PURE__*/React.createElement("tr", {
+      return React.createElement("tr", {
         key: l.id,
         style: {
           borderBottom: "1px solid #ddd",
           verticalAlign: "top"
         }
-      }, /*#__PURE__*/React.createElement("td", {
+      }, React.createElement("td", {
         style: {
           padding: "12px 8px 12px 0"
         }
-      }, l.desc), /*#__PURE__*/React.createElement("td", {
+      }, l.desc), React.createElement("td", {
         style: {
           textAlign: "right",
           paddingTop: 12,
           paddingBottom: 12
         }
-      }, money(parseFloat(l.rate) || 0), inv.taxOn && /*#__PURE__*/React.createElement("div", {
+      }, money(parseFloat(l.rate) || 0), inv.taxOn && React.createElement("div", {
         style: {
           fontSize: 11
         }
-      }, "+HST")), /*#__PURE__*/React.createElement("td", {
+      }, "+HST")), React.createElement("td", {
         style: {
           textAlign: "right",
           paddingTop: 12,
           paddingLeft: 14
         }
-      }, l.qty), /*#__PURE__*/React.createElement("td", {
+      }, l.qty), React.createElement("td", {
         style: {
           textAlign: "right",
           paddingTop: 12,
           paddingLeft: 14
         }
       }, money((parseFloat(l.qty) || 0) * (parseFloat(l.rate) || 0))));
-    })))), /*#__PURE__*/React.createElement("div", {
+    })))), React.createElement("div", {
       style: {
         marginLeft: "auto",
         maxWidth: 330,
         marginTop: 22
       }
-    }, /*#__PURE__*/React.createElement("div", {
+    }, React.createElement("div", {
       style: row
-    }, /*#__PURE__*/React.createElement("span", {
+    }, React.createElement("span", {
       style: {
         marginLeft: "auto",
         paddingRight: 24
       }
-    }, "Subtotal"), /*#__PURE__*/React.createElement("span", {
+    }, "Subtotal"), React.createElement("span", {
       style: {
         minWidth: 80,
         textAlign: "right"
       }
-    }, money(c.subtotal).replace("$", ""))), c.disc > 0 && /*#__PURE__*/React.createElement("div", {
+    }, money(c.subtotal).replace("$", ""))), c.disc > 0 && React.createElement("div", {
       style: row
-    }, /*#__PURE__*/React.createElement("span", {
+    }, React.createElement("span", {
       style: {
         marginLeft: "auto",
         paddingRight: 24
       }
-    }, "Discount"), /*#__PURE__*/React.createElement("span", {
+    }, "Discount"), React.createElement("span", {
       style: {
         minWidth: 80,
         textAlign: "right"
       }
-    }, "-", money(c.disc).replace("$", ""))), inv.taxOn && /*#__PURE__*/React.createElement("div", {
+    }, "-", money(c.disc).replace("$", ""))), inv.taxOn && React.createElement("div", {
       style: row
-    }, /*#__PURE__*/React.createElement("span", {
+    }, React.createElement("span", {
       style: {
         marginLeft: "auto",
         paddingRight: 24
       }
-    }, "HST (", inv.taxRate, "%)"), /*#__PURE__*/React.createElement("span", {
+    }, "HST (", inv.taxRate, "%)"), React.createElement("span", {
       style: {
         minWidth: 80,
         textAlign: "right"
       }
-    }, money(c.tax).replace("$", ""))), /*#__PURE__*/React.createElement("div", {
+    }, money(c.tax).replace("$", ""))), React.createElement("div", {
       style: {
         borderTop: "1px solid #ccc",
         margin: "8px 0"
       }
-    }), /*#__PURE__*/React.createElement("div", {
+    }), React.createElement("div", {
       style: row
-    }, /*#__PURE__*/React.createElement("span", {
+    }, React.createElement("span", {
       style: {
         marginLeft: "auto",
         paddingRight: 24
       }
-    }, "Total"), /*#__PURE__*/React.createElement("span", {
+    }, "Total"), React.createElement("span", {
       style: {
         minWidth: 80,
         textAlign: "right"
       }
-    }, money(c.total).replace("$", ""))), c.paid > 0 && /*#__PURE__*/React.createElement("div", {
+    }, money(c.total).replace("$", ""))), React.createElement("div", {
       style: row
-    }, /*#__PURE__*/React.createElement("span", {
+    }, React.createElement("span", {
       style: {
         marginLeft: "auto",
         paddingRight: 24
       }
-    }, "Amount Paid"), /*#__PURE__*/React.createElement("span", {
+    }, "Amount Paid"), React.createElement("span", {
       style: {
         minWidth: 80,
         textAlign: "right"
       }
-    }, money(c.paid).replace("$", ""))), /*#__PURE__*/React.createElement("div", {
+    }, money(c.paid).replace("$", ""))), React.createElement("div", {
       style: {
-        borderTop: "3px solid #ddd",
+        borderTop: "4px double #ccc",
         margin: "8px 0"
       }
-    }), /*#__PURE__*/React.createElement("div", {
+    }), React.createElement("div", {
       style: _objectSpread(_objectSpread({}, row), {}, {
         color: "#2e7d4f"
       })
-    }, /*#__PURE__*/React.createElement("span", {
+    }, React.createElement("span", {
       style: {
         marginLeft: "auto",
         paddingRight: 24
       }
-    }, "Amount Due (CAD)"), /*#__PURE__*/React.createElement("span", {
+    }, "Amount Due (CAD)"), React.createElement("span", {
       style: {
         minWidth: 80,
         textAlign: "right"
       }
-    }, money(c.balance)))), (inv.notes || s.paymentInfo || s.hstNumber) && /*#__PURE__*/React.createElement("div", {
+    }, money(c.balance)))), (inv.notes || s.paymentInfo || s.hstNumber) && React.createElement("div", {
       style: {
         marginTop: 26
       }
-    }, /*#__PURE__*/React.createElement("div", {
+    }, React.createElement("div", {
       style: lab
-    }, "Notes"), inv.notes && /*#__PURE__*/React.createElement("div", {
+    }, "Notes"), inv.notes && React.createElement("div", {
       style: {
         whiteSpace: "pre-line",
         marginBottom: 12
       }
-    }, inv.notes), s.paymentInfo && /*#__PURE__*/React.createElement("div", {
+    }, inv.notes), s.paymentInfo && React.createElement("div", {
       style: {
         whiteSpace: "pre-line",
         marginBottom: 12
       }
-    }, s.paymentInfo), s.hstNumber && /*#__PURE__*/React.createElement("div", null, "HST# ", s.hstNumber)), s.footer && /*#__PURE__*/React.createElement("div", {
+    }, s.paymentInfo), s.hstNumber && React.createElement("div", null, "HST# ", s.hstNumber)), s.footer && React.createElement("div", {
       style: {
         marginTop: 22,
         textAlign: "center",
         color: "#777"
       }
     }, s.footer));
-  }()), (inv.payments || []).length > 0 && /*#__PURE__*/React.createElement("div", {
+  }()), (inv.payments || []).length > 0 && React.createElement("div", {
     style: {
       marginTop: 18
     }
-  }, /*#__PURE__*/React.createElement("div", {
+  }, React.createElement("div", {
     style: {
       fontSize: 11,
       fontWeight: 700,
@@ -5621,7 +5652,7 @@ function InvoiceView(_ref30) {
       marginBottom: 8
     }
   }, "Payments"), inv.payments.map(function (p) {
-    return /*#__PURE__*/React.createElement("div", {
+    return React.createElement("div", {
       key: p.id,
       style: {
         display: "flex",
@@ -5633,17 +5664,17 @@ function InvoiceView(_ref30) {
         padding: "10px 12px",
         marginBottom: 6
       }
-    }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
+    }, React.createElement("div", null, React.createElement("div", {
       style: {
         color: T.text,
         fontWeight: 700
       }
-    }, money(p.amount)), /*#__PURE__*/React.createElement("div", {
+    }, money(p.amount)), React.createElement("div", {
       style: {
         fontSize: 12,
         color: T.dim
       }
-    }, fmtDate(p.date), " \xB7 ", p.method, p.note ? " \xB7 ".concat(p.note) : "")), !ro && /*#__PURE__*/React.createElement("button", {
+    }, fmtDate(p.date), " \xB7 ", p.method, p.note ? " \xB7 ".concat(p.note) : "")), !ro && React.createElement("button", {
       onClick: function onClick() {
         return onUpdate(_objectSpread(_objectSpread({}, inv), {}, {
           payments: inv.payments.filter(function (x) {
@@ -5659,11 +5690,11 @@ function InvoiceView(_ref30) {
         cursor: "pointer",
         padding: 6
       }
-    }, /*#__PURE__*/React.createElement(Ico, {
+    }, React.createElement(Ico, {
       n: "trash",
       size: 16
     })));
-  })), em && /*#__PURE__*/React.createElement(EmailSheet, {
+  })), em && React.createElement(EmailSheet, {
     inv: inv,
     cust: cust,
     s: s,
@@ -5673,7 +5704,7 @@ function InvoiceView(_ref30) {
       return setEm(null);
     },
     onSent: sent
-  }), pay && /*#__PURE__*/React.createElement(PaymentSheet, {
+  }), pay && React.createElement(PaymentSheet, {
     inv: inv,
     onClose: function onClose() {
       return setPay(false);
@@ -5684,7 +5715,7 @@ function InvoiceView(_ref30) {
       }));
       setPay(false);
     }
-  }), del && /*#__PURE__*/React.createElement(Confirm, {
+  }), del && React.createElement(Confirm, {
     msg: "Delete invoice ".concat(inv.number, "? This also removes its payments."),
     onNo: function onNo() {
       return setDel(false);
