@@ -1,6 +1,10 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"/>
-<meta name="apple-mobile-web-app-capable" content="yes"/><meta name="theme-color" content="#f4f5f2" media="(prefers-color-scheme: light)"/><meta name="theme-color" content="#0e1012" media="(prefers-color-scheme: dark)"/><meta name="color-scheme" content="light dark"/><title>Pleasantview Books</title>
+<meta name="apple-mobile-web-app-capable" content="yes"/>
+<meta name="apple-mobile-web-app-title" content="PV Books"/>
+<link rel="manifest" href="books.webmanifest"/>
+<link rel="icon" type="image/png" href="books-icon-192.png"/>
+<link rel="apple-touch-icon" href="books-apple-touch-icon.png"/><meta name="theme-color" content="#f4f5f2" media="(prefers-color-scheme: light)"/><meta name="theme-color" content="#0e1012" media="(prefers-color-scheme: dark)"/><meta name="color-scheme" content="light dark"/><title>Pleasantview Books</title>
 <style>
 *{-webkit-tap-highlight-color:transparent;box-sizing:border-box}
 html{color-scheme:light dark}
@@ -2618,64 +2622,78 @@ var Chips = function Chips(_ref15) {
 };
 
 // ── Lock screen (shares the owner PIN with the crew app) ─────────────────────
-function Lock(_ref16) {
-  var onUnlock = _ref16.onUnlock;
-  var _useState3 = useState(undefined),
+function ownKeys(e, r) { var t = Object.keys(e); if (Object.getOwnPropertySymbols) { var o = Object.getOwnPropertySymbols(e); r && (o = o.filter(function (r) { return Object.getOwnPropertyDescriptor(e, r).enumerable; })), t.push.apply(t, o); } return t; }
+
+
+
+
+
+
+
+
+
+
+
+
+
+function Lock(_ref) {
+  var onUnlock = _ref.onUnlock;
+  var _useState = useState(undefined),
+    _useState2 = _slicedToArray(_useState, 2),
+    stored = _useState2[0],
+    setStored = _useState2[1];
+  var _useState3 = useState(""),
     _useState4 = _slicedToArray(_useState3, 2),
-    stored = _useState4[0],
-    setStored = _useState4[1];
-  var _useState5 = useState(""),
+    acct = _useState4[0],
+    setAcct = _useState4[1];
+  var _useState5 = useState(false),
     _useState6 = _slicedToArray(_useState5, 2),
-    acct = _useState6[0],
-    setAcct = _useState6[1];
+    server = _useState6[0],
+    setServer = _useState6[1];
   var _useState7 = useState(false),
     _useState8 = _slicedToArray(_useState7, 2),
-    server = _useState8[0],
-    setServer = _useState8[1];
-  var _useState9 = useState(false),
+    asAcct = _useState8[0],
+    setAsAcct = _useState8[1];
+  var _useState9 = useState(""),
     _useState0 = _slicedToArray(_useState9, 2),
-    asAcct = _useState0[0],
-    setAsAcct = _useState0[1];
+    pin = _useState0[0],
+    setPin = _useState0[1];
   var _useState1 = useState(""),
     _useState10 = _slicedToArray(_useState1, 2),
-    pin = _useState10[0],
-    setPin = _useState10[1];
+    pin2 = _useState10[0],
+    setPin2 = _useState10[1];
   var _useState11 = useState(""),
     _useState12 = _slicedToArray(_useState11, 2),
-    pin2 = _useState12[0],
-    setPin2 = _useState12[1];
-  var _useState13 = useState(""),
-    _useState14 = _slicedToArray(_useState13, 2),
-    err = _useState14[0],
-    setErr = _useState14[1];
+    err = _useState12[0],
+    setErr = _useState12[1];
   useEffect(function () {
-    authMode().then(/*#__PURE__*/function () {
-      var _ref17 = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee2(m) {
-        var _t2, _t3;
-        return _regenerator().w(function (_context2) {
-          while (1) switch (_context2.n) {
+    authMode().then(function () {
+      var _ref2 = _asyncToGenerator(_regenerator().m(function _callee(m) {
+        var _t, _t2;
+        return _regenerator().w(function (_context) {
+          while (1) switch (_context.n) {
             case 0:
               if (!(m === "server")) {
-                _context2.n = 4;
+                _context.n = 4;
                 break;
               }
               setServer(true);
-              _t2 = setStored;
-              _context2.n = 1;
+              _t = setStored;
+              _context.n = 1;
               return authOwnerPinSet();
             case 1:
-              if (!_context2.v) {
-                _context2.n = 2;
+              if (!_context.v) {
+                _context.n = 2;
                 break;
               }
-              _t3 = "set";
-              _context2.n = 3;
+              _t2 = "set";
+              _context.n = 3;
               break;
             case 2:
-              _t3 = null;
+              _t2 = null;
             case 3:
-              _t2(_t3);
-              return _context2.a(2);
+              _t(_t2);
+              return _context.a(2);
             case 4:
               loadShared(K.ownerpin).then(function (v) {
                 return setStored(v || null);
@@ -2684,101 +2702,101 @@ function Lock(_ref16) {
                 return setAcct(v && v.accountantPin || "");
               });
             case 5:
-              return _context2.a(2);
+              return _context.a(2);
           }
-        }, _callee2);
+        }, _callee);
       }));
-      return function (_x17) {
-        return _ref17.apply(this, arguments);
+      return function (_x) {
+        return _ref2.apply(this, arguments);
       };
     }());
   }, []);
-  var go = /*#__PURE__*/function () {
-    var _go = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee3() {
+  var go = function () {
+    var _go = _asyncToGenerator(_regenerator().m(function _callee2() {
       var _r, r;
-      return _regenerator().w(function (_context3) {
-        while (1) switch (_context3.n) {
+      return _regenerator().w(function (_context2) {
+        while (1) switch (_context2.n) {
           case 0:
             if (!server) {
-              _context3.n = 7;
+              _context2.n = 7;
               break;
             }
             if (!stored) {
-              _context3.n = 3;
+              _context2.n = 3;
               break;
             }
-            _context3.n = 1;
+            _context2.n = 1;
             return authLogin(asAcct ? "Accountant" : "Owner", pin);
           case 1:
-            _r = _context3.v;
+            _r = _context2.v;
             if (!(_r && _r.ok)) {
-              _context3.n = 2;
+              _context2.n = 2;
               break;
             }
             onUnlock(_r.role === "owner" ? "owner" : "acct", pin);
-            return _context3.a(2);
+            return _context2.a(2);
           case 2:
             setErr(_r && _r.error === "locked" ? "Too many wrong tries. Try again in ".concat(_r.minutes || 10, " minutes.") : _r && _r.error === "network" ? "No connection. Try again." : "Incorrect PIN");
             setPin("");
-            return _context3.a(2);
+            return _context2.a(2);
           case 3:
             if (!(pin.length < 4)) {
-              _context3.n = 4;
+              _context2.n = 4;
               break;
             }
             setErr("Use at least 4 digits");
-            return _context3.a(2);
+            return _context2.a(2);
           case 4:
             if (!(pin !== pin2)) {
-              _context3.n = 5;
+              _context2.n = 5;
               break;
             }
             setErr("PINs do not match");
-            return _context3.a(2);
+            return _context2.a(2);
           case 5:
-            _context3.n = 6;
+            _context2.n = 6;
             return authSetupOwner(pin);
           case 6:
-            r = _context3.v;
+            r = _context2.v;
             if (r && r.ok) onUnlock("owner", pin);else setErr("Could not save the PIN. Try again.");
-            return _context3.a(2);
+            return _context2.a(2);
           case 7:
             if (!stored) {
-              _context3.n = 8;
+              _context2.n = 8;
               break;
             }
             if (pin === String(stored)) onUnlock("owner", pin);else if (acct && pin === String(acct)) onUnlock("acct", pin);else setErr("Incorrect PIN");
-            return _context3.a(2);
+            return _context2.a(2);
           case 8:
             if (!(pin.length < 4)) {
-              _context3.n = 9;
+              _context2.n = 9;
               break;
             }
             setErr("Use at least 4 digits");
-            return _context3.a(2);
+            return _context2.a(2);
           case 9:
             if (!(pin !== pin2)) {
-              _context3.n = 10;
+              _context2.n = 10;
               break;
             }
             setErr("PINs do not match");
-            return _context3.a(2);
+            return _context2.a(2);
           case 10:
-            _context3.n = 11;
+            _context2.n = 11;
             return saveShared(K.ownerpin, pin);
           case 11:
             onUnlock("owner", pin);
           case 12:
-            return _context3.a(2);
+            return _context2.a(2);
         }
-      }, _callee3);
+      }, _callee2);
     }));
     function go() {
       return _go.apply(this, arguments);
     }
     return go;
   }();
-  return /*#__PURE__*/React.createElement("div", {
+  return React.createElement("div", {
     style: {
       minHeight: "100vh",
       display: "flex",
@@ -2786,42 +2804,39 @@ function Lock(_ref16) {
       justifyContent: "center",
       padding: 24
     }
-  }, /*#__PURE__*/React.createElement("div", {
+  }, React.createElement("div", {
     style: {
       width: "100%",
       maxWidth: 360,
       textAlign: "center"
     }
-  }, /*#__PURE__*/React.createElement("div", {
+  }, React.createElement("img", {
+    "data-loginlogo": true,
+    src: LOGO_URL,
+    alt: "Pleasantview",
     style: {
-      width: 56,
-      height: 56,
-      borderRadius: 12,
-      background: "rgba(120,180,60,0.1)",
-      border: "1px solid rgba(120,180,60,0.3)",
-      color: T.green,
-      display: "flex",
-      alignItems: "center",
-      justifyContent: "center",
-      margin: "0 auto 18px"
+      height: 96,
+      width: "auto",
+      display: "block",
+      margin: "0 auto 16px",
+      borderRadius: 10,
+      background: "#fff",
+      padding: 6
     }
-  }, /*#__PURE__*/React.createElement(Ico, {
-    n: "lock",
-    size: 26
-  })), /*#__PURE__*/React.createElement("div", {
+  }), React.createElement("div", {
     style: {
       fontSize: 24,
       fontWeight: 700,
       color: T.text,
       letterSpacing: "-0.02em"
     }
-  }, "Pleasantview Books"), /*#__PURE__*/React.createElement("div", {
+  }, "Pleasantview Books"), React.createElement("div", {
     style: {
       fontSize: 13,
       color: T.dim,
       margin: "6px 0 26px"
     }
-  }, stored === undefined ? "Loading…" : stored ? asAcct ? "Enter the accountant PIN to continue." : "Enter the owner PIN to continue." : "Create an owner PIN. It is the same PIN as the crew app's Hardscaping lock."), stored !== undefined && /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("input", {
+  }, stored === undefined ? "Loading…" : stored ? asAcct ? "Enter the accountant PIN to continue." : "Enter the owner PIN to continue." : "Create an owner PIN. It is the same PIN as the crew app's Hardscaping lock."), stored !== undefined && React.createElement(React.Fragment, null, React.createElement("input", {
     type: "password",
     inputMode: "numeric",
     autoFocus: true,
@@ -2839,7 +2854,7 @@ function Lock(_ref16) {
       letterSpacing: "0.4em",
       marginBottom: 10
     })
-  }), !stored && /*#__PURE__*/React.createElement("input", {
+  }), !stored && React.createElement("input", {
     type: "password",
     inputMode: "numeric",
     value: pin2,
@@ -2856,19 +2871,19 @@ function Lock(_ref16) {
       letterSpacing: "0.4em",
       marginBottom: 10
     })
-  }), err && /*#__PURE__*/React.createElement("div", {
+  }), err && React.createElement("div", {
     style: {
       color: T.red,
       fontSize: 13,
       marginBottom: 10
     }
-  }, err), /*#__PURE__*/React.createElement(Btn, {
+  }, err), React.createElement(Btn, {
     kind: "primary",
     onClick: go,
     style: {
       width: "100%"
     }
-  }, stored ? "Unlock" : "Create PIN"), server && stored && /*#__PURE__*/React.createElement("button", {
+  }, stored ? "Unlock" : "Create PIN"), server && stored && React.createElement("button", {
     onClick: function onClick() {
       setAsAcct(function (a) {
         return !a;
@@ -7762,7 +7777,9 @@ function Reports(_ref) {
   }, React.createElement(Ico, {
     n: "download",
     size: 16
-  }), " Build")), React.createElement(Sec, {
+  }), " Build")), React.createElement(ReceiptsBackup, {
+    data: data
+  }), React.createElement(Sec, {
     t: "Export (opens in Excel or Sheets)"
   }, React.createElement("div", {
     style: {
@@ -9233,6 +9250,28 @@ function ownKeys(e, r) { var t = Object.keys(e); if (Object.getOwnPropertySymbol
 
 
 
+var _excluded = ["visitIds"];
+
+
+
+
+
+
+
+
+
+function ownKeys(e, r) { var t = Object.keys(e); if (Object.getOwnPropertySymbols) { var o = Object.getOwnPropertySymbols(e); r && (o = o.filter(function (r) { return Object.getOwnPropertyDescriptor(e, r).enumerable; })), t.push.apply(t, o); } return t; }
+
+
+
+
+
+
+
+
+
+
+
 function App() {
   var _useState = useState(function () {
       try {
@@ -9740,9 +9779,24 @@ function App() {
     }
   }, React.createElement("div", {
     style: {
-      minWidth: 0
+      minWidth: 0,
+      display: "flex",
+      alignItems: "center",
+      gap: 10
     }
-  }, React.createElement("div", {
+  }, React.createElement("img", {
+    "data-applogo": true,
+    src: LOGO_URL,
+    alt: "",
+    style: {
+      height: 38,
+      width: "auto",
+      flexShrink: 0,
+      borderRadius: 6,
+      background: "#fff",
+      padding: 2
+    }
+  }), React.createElement("div", {
     style: {
       fontSize: 16,
       fontWeight: 700,
@@ -10998,6 +11052,138 @@ function _buildYearEndZip() {
     }, _callee31, null, [[9, 14, 15, 16], [2, 6, 7, 8]]);
   }));
   return _buildYearEndZip.apply(this, arguments);
+}
+function ReceiptsBackup(_ref) {
+  var data = _ref.data;
+  var _useState = useState(false),
+    _useState2 = _slicedToArray(_useState, 2),
+    busy = _useState2[0],
+    setBusy = _useState2[1],
+    _useState3 = useState(null),
+    _useState4 = _slicedToArray(_useState3, 2),
+    msg = _useState4[0],
+    setMsg = _useState4[1];
+  var list = (data.expenses || []).filter(function (e) {
+    return e.receipt;
+  });
+  var run = function () {
+    var _run = _asyncToGenerator(_regenerator().m(function _callee() {
+      var zip, f, ok, fail, rows, sorted, k, e, name, b, blob, url, a, _t;
+      return _regenerator().w(function (_context) {
+        while (1) switch (_context.p = _context.n) {
+          case 0:
+            setBusy(true);
+            setMsg(null);
+            _context.p = 1;
+            zip = new window.JSZip(), f = zip.folder("Pleasantview-Receipts");
+            ok = 0, fail = 0;
+            rows = ["Date,Vendor,Category,Total,File"];
+            sorted = list.slice().sort(function (a, b) {
+              return String(a.date).localeCompare(String(b.date));
+            });
+            k = 0;
+          case 2:
+            if (!(k < sorted.length)) {
+              _context.n = 5;
+              break;
+            }
+            e = sorted[k];
+            setMsg("Receipt ".concat(k + 1, " of ").concat(sorted.length, "\u2026"));
+            name = "".concat(e.date, "_").concat(safeName(e.vendor || e.category), "_").concat(String(r2(parseFloat(e.amount) || 0)).replace(".", "-"), "_").concat(k + 1, ".jpg");
+            _context.n = 3;
+            return fetchBlob(e.receipt);
+          case 3:
+            b = _context.v;
+            if (b) {
+              f.file(name, b);
+              ok++;
+              rows.push([e.date, '"' + String(e.vendor || "").replace(/"/g, '""') + '"', '"' + e.category + '"', r2(parseFloat(e.amount) || 0), name].join(","));
+            } else {
+              fail++;
+              rows.push([e.date, '"' + String(e.vendor || "").replace(/"/g, '""') + '"', '"' + e.category + '"', r2(parseFloat(e.amount) || 0), "NOT DOWNLOADED"].join(","));
+            }
+          case 4:
+            k++;
+            _context.n = 2;
+            break;
+          case 5:
+            f.file("index.csv", rows.join("\n"));
+            setMsg("Zipping…");
+            _context.n = 6;
+            return zip.generateAsync({
+              type: "blob",
+              compression: "STORE"
+            });
+          case 6:
+            blob = _context.v;
+            url = URL.createObjectURL(blob), a = document.createElement("a");
+            a.href = url;
+            a.download = "Pleasantview-All-Receipts-".concat(todayStr(), ".zip");
+            document.body.appendChild(a);
+            a.click();
+            setTimeout(function () {
+              URL.revokeObjectURL(url);
+              a.remove();
+            }, 1500);
+            setMsg("".concat(ok, " receipt photo").concat(ok === 1 ? "" : "s", " saved").concat(fail ? ", ".concat(fail, " could not be downloaded") : "", "."));
+            _context.n = 8;
+            break;
+          case 7:
+            _context.p = 7;
+            _t = _context.v;
+            setMsg("Could not build the ZIP: " + (_t && _t.message || _t));
+          case 8:
+            setBusy(false);
+          case 9:
+            return _context.a(2);
+        }
+      }, _callee, null, [[1, 7]]);
+    }));
+    function run() {
+      return _run.apply(this, arguments);
+    }
+    return run;
+  }();
+  return React.createElement(Card, {
+    style: {
+      marginBottom: 16,
+      display: "flex",
+      justifyContent: "space-between",
+      alignItems: "center",
+      gap: 12,
+      flexWrap: "wrap"
+    }
+  }, React.createElement("div", {
+    style: {
+      minWidth: 0,
+      flex: "1 1 200px"
+    }
+  }, React.createElement("div", {
+    style: {
+      fontWeight: 700,
+      color: T.text
+    }
+  }, "Download all receipts"), React.createElement("div", {
+    style: {
+      fontSize: 12,
+      color: T.dim,
+      lineHeight: 1.45
+    }
+  }, list.length, " receipt photo", list.length === 1 ? "" : "s", ", every date, in one ZIP with an index. Keep a copy outside the app."), msg && React.createElement("div", {
+    "data-rcptmsg": true,
+    style: {
+      fontSize: 12,
+      color: T.mid,
+      marginTop: 4
+    }
+  }, msg)), React.createElement(Btn, {
+    kind: "primary",
+    onClick: run,
+    disabled: busy || !list.length
+  }, React.createElement(Ico, {
+    n: "download",
+    size: 16
+  }), " ", busy ? "Working…" : "Download"));
 }
 function YearEndSheet(_ref57) {
   var data = _ref57.data,

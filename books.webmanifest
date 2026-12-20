@@ -1,0 +1,16 @@
+{
+  "id": "./books.html",
+  "name": "Pleasantview Books",
+  "short_name": "PV Books",
+  "description": "Invoices, expenses and reports for Pleasantview Property Services",
+  "start_url": "books.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#1f4a18",
+  "theme_color": "#1f4a18",
+  "icons": [
+    { "src": "books-icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "books-icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "books-icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
