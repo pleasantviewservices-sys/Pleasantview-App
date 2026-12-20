@@ -4166,6 +4166,127 @@ function ownKeys(e, r) { var t = Object.keys(e); if (Object.getOwnPropertySymbol
 
 
 
+var VIS_KINDS = {
+  salt: ["lotSalted", "walkwaysSalted"],
+  plow: ["lotPlowed"],
+  walk: ["walkwaysShoveled", "walkwaysSalted"]
+};
+var VIS_KIND_CHIPS = [{
+  v: "all",
+  l: "All work"
+}, {
+  v: "salt",
+  l: "Salted"
+}, {
+  v: "plow",
+  l: "Plowed"
+}, {
+  v: "walk",
+  l: "Sidewalks"
+}];
+var visKindName = function visKindName(k) {
+  return {
+    salt: "Salting",
+    plow: "Plowing",
+    walk: "Sidewalks"
+  }[k];
+};
+function visPick(r, kind) {
+  var ks = VIS_KINDS[kind];
+  if (!ks) return r;
+  var hit = (r.keys || []).filter(function (k) {
+    return ks.indexOf(k) >= 0;
+  });
+  return hit.length ? Object.assign({}, r, {
+    tasks: hit.map(function (k) {
+      return VIS_LABELS[k] || k;
+    })
+  }) : null;
+}
+var visRange = function visRange(per, from, to) {
+  return per === "custom" ? [from || "2000-01-01", to || "2100-01-01"] : per === "month" ? periodRange("month") : per === "lastmonth" ? periodRange("lastmonth") : per === "all" ? ["2000-01-01", "2100-01-01"] : [addDays(todayStr(), -30), todayStr()];
+};
+var VIS_PER_CHIPS = [{
+  v: "30",
+  l: "Last 30 days"
+}, {
+  v: "month",
+  l: "This month"
+}, {
+  v: "lastmonth",
+  l: "Last month"
+}, {
+  v: "custom",
+  l: "Pick dates"
+}, {
+  v: "all",
+  l: "All"
+}];
+function loadVisitRows(cu) {
+  return Promise.all([loadShared("pps-winter"), loadShared("pps-summer"), loadShared(K.crewClients)]).then(function (_ref) {
+    var _ref2 = _slicedToArray(_ref, 3),
+      w = _ref2[0],
+      su = _ref2[1],
+      cl = _ref2[2];
+    var nk = function nk(x) {
+      return String(x || "").toLowerCase().replace(/&/g, "and").replace(/\b(inc|ltd|limited|corp|corporation|co)\b\.?/g, "").replace(/[^a-z0-9]/g, "");
+    };
+    var mine = (cl || []).filter(function (c) {
+      return cu && [c.businessName, c.name].some(function (a) {
+        return nk(a) && [cu.business, cu.name].some(function (b) {
+          return nk(b) === nk(a);
+        });
+      });
+    });
+    var ids = new Set(mine.map(function (c) {
+      return c.id;
+    }));
+    var byId = {};
+    mine.forEach(function (c) {
+      byId[c.id] = c;
+    });
+    var rows = [];
+    [["winter", w], ["summer", su]].forEach(function (_ref3) {
+      var _ref4 = _slicedToArray(_ref3, 2),
+        season = _ref4[0],
+        arr = _ref4[1];
+      return (arr || []).forEach(function (v) {
+        if (!v || !ids.has(v.clientId)) return;
+        var keys = Object.keys(v.tasks || {}).filter(function (k) {
+          return v.tasks[k];
+        });
+        if (!keys.length) return;
+        rows.push({
+          key: season + ":" + (v.id || v.clientId + v.date),
+          season: season,
+          date: v.date || String(v.loggedAt || "").slice(0, 10),
+          addr: (byId[v.clientId] || {}).address || "",
+          keys: keys,
+          tasks: keys.map(function (k) {
+            return VIS_LABELS[k] || k;
+          })
+        });
+      });
+    });
+    rows.sort(function (a, b) {
+      return b.date.localeCompare(a.date);
+    });
+    return {
+      rows: rows,
+      matched: mine.length
+    };
+  });
+}
+function ownKeys(e, r) { var t = Object.keys(e); if (Object.getOwnPropertySymbols) { var o = Object.getOwnPropertySymbols(e); r && (o = o.filter(function (r) { return Object.getOwnPropertyDescriptor(e, r).enumerable; })), t.push.apply(t, o); } return t; }
+
+
+
+
+
+
+
+
+
 function VisitPicker(_ref) {
   var data = _ref.data,
     customerId = _ref.customerId,
@@ -4194,61 +4315,24 @@ function VisitPicker(_ref) {
     _useState9 = useState(""),
     _useState0 = _slicedToArray(_useState9, 2),
     rate = _useState0[0],
-    setRate = _useState0[1];
+    setRate = _useState0[1],
+    _useState1 = useState("all"),
+    _useState10 = _slicedToArray(_useState1, 2),
+    kind = _useState10[0],
+    setKind = _useState10[1],
+    _useState11 = useState(""),
+    _useState12 = _slicedToArray(_useState11, 2),
+    dFrom = _useState12[0],
+    setDFrom = _useState12[1],
+    _useState13 = useState(""),
+    _useState14 = _slicedToArray(_useState13, 2),
+    dTo = _useState14[0],
+    setDTo = _useState14[1];
   useEffect(function () {
     var off = false;
-    Promise.all([loadShared("pps-winter"), loadShared("pps-summer"), loadShared(K.crewClients)]).then(function (_ref2) {
-      var _ref3 = _slicedToArray(_ref2, 3),
-        w = _ref3[0],
-        su = _ref3[1],
-        cl = _ref3[2];
+    loadVisitRows(cu).then(function (res) {
       if (off) return;
-      var nk = function nk(x) {
-        return String(x || "").toLowerCase().replace(/&/g, "and").replace(/\b(inc|ltd|limited|corp|corporation|co)\b\.?/g, "").replace(/[^a-z0-9]/g, "");
-      };
-      var mine = (cl || []).filter(function (c) {
-        return cu && [c.businessName, c.name].some(function (a) {
-          return nk(a) && [cu.business, cu.name].some(function (b) {
-            return nk(b) === nk(a);
-          });
-        });
-      });
-      var ids = new Set(mine.map(function (c) {
-        return c.id;
-      }));
-      var byId = {};
-      mine.forEach(function (c) {
-        byId[c.id] = c;
-      });
-      var rows = [];
-      [["winter", w], ["summer", su]].forEach(function (_ref4) {
-        var _ref5 = _slicedToArray(_ref4, 2),
-          season = _ref5[0],
-          arr = _ref5[1];
-        return (arr || []).forEach(function (v) {
-          if (!v || !ids.has(v.clientId)) return;
-          var keys = Object.keys(v.tasks || {}).filter(function (k) {
-            return v.tasks[k];
-          });
-          if (!keys.length) return;
-          rows.push({
-            key: season + ":" + (v.id || v.clientId + v.date),
-            season: season,
-            date: v.date || String(v.loggedAt || "").slice(0, 10),
-            addr: (byId[v.clientId] || {}).address || "",
-            tasks: keys.map(function (k) {
-              return VIS_LABELS[k] || k;
-            })
-          });
-        });
-      });
-      rows.sort(function (a, b) {
-        return b.date.localeCompare(a.date);
-      });
-      setVis({
-        rows: rows,
-        matched: mine.length
-      });
+      setVis(res);
       var last = data.invoices.filter(function (i) {
         return i.customerId === customerId && i.id !== editingId;
       }).sort(function (a, b) {
@@ -4278,15 +4362,17 @@ function VisitPicker(_ref) {
       });
     });
   });
-  var range = per === "month" ? periodRange("month") : per === "lastmonth" ? periodRange("lastmonth") : per === "all" ? ["2000-01-01", "2100-01-01"] : [addDays(todayStr(), -30), todayStr()];
+  var range = visRange(per, dFrom, dTo);
   var list = vis ? vis.rows.filter(function (r) {
     return !used.has(r.key) && inRange(r.date, range);
-  }) : [];
+  }).map(function (r) {
+    return visPick(r, kind);
+  }).filter(Boolean) : [];
   var chosen = list.filter(function (r) {
     return sel[r.key] !== false;
   });
   var season = function season(r) {
-    return r.season === "winter" ? "Snow removal" : "Property maintenance";
+    return kind !== "all" ? visKindName(kind) : r.season === "winter" ? "Snow removal" : "Property maintenance";
   };
   var add = function add() {
     var rt = parseFloat(rate) || "";
@@ -4355,22 +4441,34 @@ function VisitPicker(_ref) {
       marginBottom: 10
     }
   }, "Work your crews logged for ", custLabel(cu), " in the crew app. Visits already on an invoice are left out."), React.createElement(Chips, {
+    value: kind,
+    onChange: setKind,
+    options: VIS_KIND_CHIPS
+  }), React.createElement(Chips, {
     value: per,
     onChange: setPer,
-    options: [{
-      v: "30",
-      l: "Last 30 days"
-    }, {
-      v: "month",
-      l: "This month"
-    }, {
-      v: "lastmonth",
-      l: "Last month"
-    }, {
-      v: "all",
-      l: "All"
-    }]
-  }), React.createElement(Chips, {
+    options: VIS_PER_CHIPS
+  }), per === "custom" && React.createElement("div", {
+    style: {
+      display: "grid",
+      gridTemplateColumns: "1fr 1fr",
+      gap: 10
+    }
+  }, React.createElement(TextIn, {
+    label: "From",
+    type: "date",
+    value: dFrom,
+    onChange: function onChange(e) {
+      return setDFrom(e.target.value);
+    }
+  }), React.createElement(TextIn, {
+    label: "To",
+    type: "date",
+    value: dTo,
+    onChange: function onChange(e) {
+      return setDTo(e.target.value);
+    }
+  })), React.createElement(Chips, {
     value: mode,
     onChange: setMode,
     options: [{
@@ -4471,6 +4569,235 @@ function ownKeys(e, r) { var t = Object.keys(e); if (Object.getOwnPropertySymbol
 
 
 
+function VisitDays(_ref) {
+  var data = _ref.data,
+    onClose = _ref.onClose;
+  var customers = data.customers.filter(function (x) {
+    return !x.archived;
+  }).slice().sort(function (a, b) {
+    return custLabel(a).localeCompare(custLabel(b));
+  });
+  var _useState = useState(customers[0] ? customers[0].id : ""),
+    _useState2 = _slicedToArray(_useState, 2),
+    cid = _useState2[0],
+    setCid = _useState2[1],
+    _useState3 = useState("salt"),
+    _useState4 = _slicedToArray(_useState3, 2),
+    kind = _useState4[0],
+    setKind = _useState4[1],
+    _useState5 = useState("month"),
+    _useState6 = _slicedToArray(_useState5, 2),
+    per = _useState6[0],
+    setPer = _useState6[1],
+    _useState7 = useState(""),
+    _useState8 = _slicedToArray(_useState7, 2),
+    dFrom = _useState8[0],
+    setDFrom = _useState8[1],
+    _useState9 = useState(""),
+    _useState0 = _slicedToArray(_useState9, 2),
+    dTo = _useState0[0],
+    setDTo = _useState0[1];
+  var _useState1 = useState(null),
+    _useState10 = _slicedToArray(_useState1, 2),
+    vis = _useState10[0],
+    setVis = _useState10[1],
+    _useState11 = useState(""),
+    _useState12 = _slicedToArray(_useState11, 2),
+    copied = _useState12[0],
+    setCopied = _useState12[1];
+  var cu = data.customers.find(function (x) {
+    return x.id === cid;
+  });
+  useEffect(function () {
+    setVis(null);
+    if (!cu) return;
+    var off = false;
+    loadVisitRows(cu).then(function (r) {
+      if (!off) setVis(r);
+    }).catch(function () {
+      if (!off) setVis({
+        rows: [],
+        matched: 0,
+        err: true
+      });
+    });
+    return function () {
+      off = true;
+    };
+  }, [cid]);
+  var used = new Set();
+  data.invoices.forEach(function (i) {
+    return (i.lines || []).forEach(function (l) {
+      return (l.visitIds || []).forEach(function (k) {
+        return used.add(k);
+      });
+    });
+  });
+  var range = visRange(per, dFrom, dTo);
+  var list = vis ? vis.rows.filter(function (r) {
+    return inRange(r.date, range);
+  }).map(function (r) {
+    return visPick(r, kind);
+  }).filter(Boolean).sort(function (a, b) {
+    return a.date.localeCompare(b.date);
+  }) : [];
+  var dates = [];
+  list.forEach(function (r) {
+    if (dates.indexOf(r.date) < 0) dates.push(r.date);
+  });
+  var dayName = function dayName(d) {
+    return new Date(d + "T12:00:00").toLocaleDateString("en-CA", {
+      weekday: "short",
+      month: "short",
+      day: "numeric",
+      year: "numeric"
+    });
+  };
+  var label = kind === "all" ? "Days worked" : visKindName(kind) + " days";
+  var copy = function copy() {
+    var txt = "".concat(label, ", ").concat(cu ? custLabel(cu) : "", ": ").concat(dates.map(fmtDate).join(", "), " (").concat(dates.length, " day").concat(dates.length === 1 ? "" : "s", ")");
+    var done = function done() {
+      setCopied("Copied");
+      setTimeout(function () {
+        return setCopied("");
+      }, 2500);
+    };
+    try {
+      navigator.clipboard.writeText(txt).then(done, function () {
+        return setCopied("Could not copy");
+      });
+    } catch (e) {
+      setCopied("Could not copy");
+    }
+  };
+  return React.createElement(Sheet, {
+    title: "Days worked",
+    onClose: onClose,
+    footer: React.createElement(Btn, {
+      onClick: onClose,
+      style: {
+        flex: 1
+      }
+    }, "Close")
+  }, React.createElement(Select, {
+    label: "Customer",
+    value: cid,
+    onChange: function onChange(e) {
+      return setCid(Number(e.target.value) || e.target.value);
+    },
+    options: customers.map(function (x) {
+      return {
+        v: x.id,
+        l: custLabel(x)
+      };
+    })
+  }), React.createElement(Chips, {
+    value: kind,
+    onChange: setKind,
+    options: VIS_KIND_CHIPS
+  }), React.createElement(Chips, {
+    value: per,
+    onChange: setPer,
+    options: VIS_PER_CHIPS
+  }), per === "custom" && React.createElement("div", {
+    style: {
+      display: "grid",
+      gridTemplateColumns: "1fr 1fr",
+      gap: 10
+    }
+  }, React.createElement(TextIn, {
+    label: "From",
+    type: "date",
+    value: dFrom,
+    onChange: function onChange(e) {
+      return setDFrom(e.target.value);
+    }
+  }), React.createElement(TextIn, {
+    label: "To",
+    type: "date",
+    value: dTo,
+    onChange: function onChange(e) {
+      return setDTo(e.target.value);
+    }
+  })), !cu ? React.createElement("div", {
+    style: {
+      color: T.dim
+    }
+  }, "No customers yet.") : !vis ? React.createElement("div", {
+    style: {
+      color: T.dim
+    }
+  }, "Loading visits from the crew app\u2026") : React.createElement("div", null, vis.err && React.createElement("div", {
+    style: {
+      color: T.red,
+      fontSize: 13
+    }
+  }, "Could not load the crew app's visits."), !vis.err && vis.matched === 0 && React.createElement("div", {
+    style: {
+      color: T.amber,
+      fontSize: 13,
+      lineHeight: 1.5
+    }
+  }, "No crew-app client matches this customer's name. Make the business name here match the one in the crew app."), vis.matched > 0 && React.createElement("div", {
+    "data-daysummary": true,
+    style: {
+      display: "flex",
+      justifyContent: "space-between",
+      alignItems: "center",
+      gap: 10,
+      margin: "4px 0 10px",
+      flexWrap: "wrap"
+    }
+  }, React.createElement("div", {
+    style: {
+      fontSize: 15,
+      fontWeight: 700,
+      color: T.text
+    }
+  }, dates.length, " day", dates.length === 1 ? "" : "s", list.length !== dates.length ? " \xB7 ".concat(list.length, " visits") : ""), dates.length > 0 && React.createElement(Btn, {
+    kind: "soft",
+    onClick: copy
+  }, copied || "Copy dates")), vis.matched > 0 && !list.length && React.createElement("div", {
+    style: {
+      color: T.dim,
+      fontSize: 13
+    }
+  }, "Nothing logged for this in the period."), React.createElement("div", {
+    style: {
+      display: "grid",
+      gap: 6
+    }
+  }, list.map(function (r) {
+    return React.createElement("div", {
+      key: r.key,
+      "data-dayrow": true,
+      style: {
+        border: "1px solid ".concat(T.line),
+        borderRadius: 10,
+        padding: "9px 12px",
+        fontSize: 13,
+        color: T.text,
+        lineHeight: 1.45
+      }
+    }, React.createElement("div", {
+      style: {
+        display: "flex",
+        justifyContent: "space-between",
+        gap: 8
+      }
+    }, React.createElement("b", null, dayName(r.date)), used.has(r.key) && React.createElement("span", {
+      style: {
+        color: T.green,
+        fontSize: 11,
+        fontWeight: 700
+      }
+    }, "ON AN INVOICE")), React.createElement("div", {
+      style: {
+        color: T.dim
+      }
+    }, r.addr, r.addr ? " · " : "", r.tasks.join(", ")));
+  }))));
+}
 function InvoiceEditor(_ref) {
   var data = _ref.data,
     invoice = _ref.invoice,
@@ -7644,6 +7971,10 @@ function Reports(_ref) {
     _useState6 = _slicedToArray(_useState5, 2),
     taxCalc = _useState6[0],
     setTaxCalc = _useState6[1];
+  var _useState7 = useState(false),
+    _useState8 = _slicedToArray(_useState7, 2),
+    vd = _useState8[0],
+    setVd = _useState8[1];
   var range = periodRange(per);
   var custName = function custName(id) {
     return custLabel(data.customers.find(function (c) {
@@ -7965,7 +8296,43 @@ function Reports(_ref) {
   }, React.createElement(Ico, {
     n: "download",
     size: 16
-  }), " Build")), React.createElement(ReceiptsBackup, {
+  }), " Build")), React.createElement(Card, {
+    style: {
+      marginBottom: 16,
+      display: "flex",
+      justifyContent: "space-between",
+      alignItems: "center",
+      gap: 12,
+      flexWrap: "wrap"
+    }
+  }, React.createElement("div", {
+    style: {
+      minWidth: 0,
+      flex: "1 1 200px"
+    }
+  }, React.createElement("div", {
+    style: {
+      fontWeight: 700,
+      color: T.text
+    }
+  }, "Days worked"), React.createElement("div", {
+    style: {
+      fontSize: 12,
+      color: T.dim,
+      lineHeight: 1.45
+    }
+  }, "See the days you salted, plowed or did sidewalks for a customer in any period, ready to bill.")), React.createElement(Btn, {
+    kind: "primary",
+    "data-opendays": true,
+    onClick: function onClick() {
+      return setVd(true);
+    }
+  }, "Open")), vd && React.createElement(VisitDays, {
+    data: data,
+    onClose: function onClose() {
+      return setVd(false);
+    }
+  }), React.createElement(ReceiptsBackup, {
     data: data
   }), React.createElement(Sec, {
     t: "Export (opens in Excel or Sheets)"
