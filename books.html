@@ -14,7 +14,8 @@ html,body{margin:0;padding:0;background:var(--bg);color:var(--text);font-family:
 input,select,textarea,button{font-family:inherit}input:focus,select:focus,textarea:focus{border-color:var(--greenD)!important}
 ::-webkit-scrollbar{height:4px;width:4px}::-webkit-scrollbar-thumb{background:var(--thumb);border-radius:4px}
 @media print{html,body{background:#fff!important}.no-print{display:none!important}body *{visibility:hidden}.invoice-sheet,.invoice-sheet *{visibility:visible}.invoice-sheet{position:absolute!important;left:0;top:0;width:100%;border-radius:0!important;padding:0!important;box-sizing:border-box}@page{size:letter;margin:0.6in 0.7in}}
-</style></head><body><div id="root"></div><script>/**
+</style></head><body><div id="root"></div><script>/* keep-signed-in: restore an unexpired "keep me signed in" session before the app starts */(function(){try{var k=JSON.parse(localStorage.getItem("pvb-keep")||"null");if(k){if(k.exp>Date.now()){if(!sessionStorage.getItem("pvb-ok")){sessionStorage.setItem("pvb-ok",k.ok||"");sessionStorage.setItem("pvb-pin",k.pin||"");if(k.auth)sessionStorage.setItem("pvb-auth",k.auth);}}else{localStorage.removeItem("pvb-keep");}}}catch(e){}})();</script>
+<script>/**
  * @license React
  * react.production.min.js
  *
@@ -2376,13 +2377,83 @@ function Badge(_ref1) {
     }
   }, s);
 }
-function Sheet(_ref10) {
-  var title = _ref10.title,
-    onClose = _ref10.onClose,
-    children = _ref10.children,
-    wide = _ref10.wide,
-    footer = _ref10.footer;
-  return /*#__PURE__*/React.createElement("div", {
+var BK = {
+  sheets: [],
+  tab: "dash",
+  goDash: null,
+  toast: null,
+  armed: false,
+  on: false
+};
+function bkPush() {
+  try {
+    history.pushState({
+      pvb: 1
+    }, "");
+  } catch (e) {}
+}
+function bkPop() {
+  var top = BK.sheets[BK.sheets.length - 1];
+  if (top) {
+    bkPush();
+    top.close();
+    return;
+  }
+  if (BK.tab !== "dash" && BK.goDash) {
+    bkPush();
+    BK.goDash();
+    return;
+  }
+  if (BK.armed) {
+    BK.armed = false;
+    try {
+      history.back();
+    } catch (e) {}
+    return;
+  }
+  BK.armed = true;
+  bkPush();
+  if (BK.toast) BK.toast("Press Back again to leave the app");
+  setTimeout(function () {
+    BK.armed = false;
+    if (BK.toast) BK.toast("");
+  }, 2500);
+}
+function bkInstall() {
+  if (BK.on) return;
+  BK.on = true;
+  bkPush();
+  window.addEventListener("popstate", bkPop);
+}
+function bkRemove() {
+  if (!BK.on) return;
+  BK.on = false;
+  window.removeEventListener("popstate", bkPop);
+}
+function useBackClose(onClose) {
+  var ref = useRef(onClose);
+  ref.current = onClose;
+  useEffect(function () {
+    var ent = {
+      close: function close() {
+        return ref.current();
+      }
+    };
+    BK.sheets.push(ent);
+    return function () {
+      var i = BK.sheets.indexOf(ent);
+      if (i >= 0) BK.sheets.splice(i, 1);
+    };
+  }, []);
+}
+function Sheet(_ref) {
+  var title = _ref.title,
+    onClose = _ref.onClose,
+    children = _ref.children,
+    wide = _ref.wide,
+    footer = _ref.footer;
+  useBackClose(onClose);
+  return React.createElement("div", {
     style: {
       position: "fixed",
       inset: 0,
@@ -2393,7 +2464,7 @@ function Sheet(_ref10) {
       justifyContent: "center"
     },
     onClick: onClose
-  }, /*#__PURE__*/React.createElement("div", {
+  }, React.createElement("div", {
     onClick: function onClick(e) {
       return e.stopPropagation();
     },
@@ -2407,7 +2478,7 @@ function Sheet(_ref10) {
       display: "flex",
       flexDirection: "column"
     }
-  }, /*#__PURE__*/React.createElement("div", {
+  }, React.createElement("div", {
     style: {
       display: "flex",
       justifyContent: "space-between",
@@ -2415,14 +2486,14 @@ function Sheet(_ref10) {
       padding: "16px 20px",
       borderBottom: "1px solid ".concat(T.line)
     }
-  }, /*#__PURE__*/React.createElement("h3", {
+  }, React.createElement("h3", {
     style: {
       margin: 0,
       fontSize: 17,
       fontWeight: 700,
       color: T.text
     }
-  }, title), /*#__PURE__*/React.createElement("button", {
+  }, title), React.createElement("button", {
     onClick: onClose,
     "aria-label": "Close",
     style: {
@@ -2432,15 +2503,15 @@ function Sheet(_ref10) {
       cursor: "pointer",
       padding: 8
     }
-  }, /*#__PURE__*/React.createElement(Ico, {
+  }, React.createElement(Ico, {
     n: "x"
-  }))), /*#__PURE__*/React.createElement("div", {
+  }))), React.createElement("div", {
     style: {
       padding: "18px 20px",
       overflowY: "auto",
       flex: 1
     }
-  }, children), footer && /*#__PURE__*/React.createElement("div", {
+  }, children), footer && React.createElement("div", {
     style: {
       padding: "12px 20px calc(12px + env(safe-area-inset-bottom, 0px))",
       borderTop: "1px solid ".concat(T.line),
@@ -2449,13 +2520,14 @@ function Sheet(_ref10) {
     }
   }, footer)));
 }
-function Confirm(_ref11) {
-  var msg = _ref11.msg,
-    onYes = _ref11.onYes,
-    onNo = _ref11.onNo,
-    _ref11$label = _ref11.label,
-    label = _ref11$label === void 0 ? "Delete" : _ref11$label;
-  return /*#__PURE__*/React.createElement("div", {
+function Confirm(_ref) {
+  var msg = _ref.msg,
+    onYes = _ref.onYes,
+    onNo = _ref.onNo,
+    _ref$label = _ref.label,
+    label = _ref$label === void 0 ? "Delete" : _ref$label;
+  useBackClose(onNo);
+  return React.createElement("div", {
     style: {
       position: "fixed",
       inset: 0,
@@ -2466,7 +2538,7 @@ function Confirm(_ref11) {
       justifyContent: "center",
       padding: 20
     }
-  }, /*#__PURE__*/React.createElement("div", {
+  }, React.createElement("div", {
     style: {
       background: T.card,
       border: "1px solid ".concat(T.line),
@@ -2475,31 +2547,31 @@ function Confirm(_ref11) {
       maxWidth: 360,
       width: "100%"
     }
-  }, /*#__PURE__*/React.createElement("div", {
+  }, React.createElement("div", {
     style: {
       fontSize: 17,
       fontWeight: 700,
       color: T.text,
       marginBottom: 8
     }
-  }, "Are you sure?"), /*#__PURE__*/React.createElement("div", {
+  }, "Are you sure?"), React.createElement("div", {
     style: {
       fontSize: 14,
       color: T.dim,
       marginBottom: 20,
       lineHeight: 1.5
     }
-  }, msg), /*#__PURE__*/React.createElement("div", {
+  }, msg), React.createElement("div", {
     style: {
       display: "flex",
       gap: 10
     }
-  }, /*#__PURE__*/React.createElement(Btn, {
+  }, React.createElement(Btn, {
     onClick: onNo,
     style: {
       flex: 1
     }
-  }, "Cancel"), /*#__PURE__*/React.createElement(Btn, {
+  }, "Cancel"), React.createElement(Btn, {
     kind: "danger",
     onClick: onYes,
     style: {
@@ -2636,6 +2708,20 @@ function ownKeys(e, r) { var t = Object.keys(e); if (Object.getOwnPropertySymbol
 
 
 
+function ownKeys(e, r) { var t = Object.keys(e); if (Object.getOwnPropertySymbols) { var o = Object.getOwnPropertySymbols(e); r && (o = o.filter(function (r) { return Object.getOwnPropertyDescriptor(e, r).enumerable; })), t.push.apply(t, o); } return t; }
+
+
+
+
+
+
+
+
+
+
+
+
+
 function Lock(_ref) {
   var onUnlock = _ref.onUnlock;
   var _useState = useState(undefined),
@@ -2711,6 +2797,22 @@ function Lock(_ref) {
       };
     }());
   }, []);
+  var _useState13 = useState(function () {
+      try {
+        return localStorage.getItem("pvb-keepchoice") === "1";
+      } catch (_unused) {
+        return false;
+      }
+    }),
+    _useState14 = _slicedToArray(_useState13, 2),
+    keep = _useState14[0],
+    setKeep = _useState14[1];
+  var done = function done(m, p) {
+    try {
+      localStorage.setItem("pvb-keepchoice", keep ? "1" : "0");
+    } catch (_unused2) {}
+    onUnlock(m, p, keep && m === "owner");
+  };
   var go = function () {
     var _go = _asyncToGenerator(_regenerator().m(function _callee2() {
       var _r, r;
@@ -2733,7 +2835,7 @@ function Lock(_ref) {
               _context2.n = 2;
               break;
             }
-            onUnlock(_r.role === "owner" ? "owner" : "acct", pin);
+            done(_r.role === "owner" ? "owner" : "acct", pin);
             return _context2.a(2);
           case 2:
             setErr(_r && _r.error === "locked" ? "Too many wrong tries. Try again in ".concat(_r.minutes || 10, " minutes.") : _r && _r.error === "network" ? "No connection. Try again." : "Incorrect PIN");
@@ -2758,14 +2860,14 @@ function Lock(_ref) {
             return authSetupOwner(pin);
           case 6:
             r = _context2.v;
-            if (r && r.ok) onUnlock("owner", pin);else setErr("Could not save the PIN. Try again.");
+            if (r && r.ok) done("owner", pin);else setErr("Could not save the PIN. Try again.");
             return _context2.a(2);
           case 7:
             if (!stored) {
               _context2.n = 8;
               break;
             }
-            if (pin === String(stored)) onUnlock("owner", pin);else if (acct && pin === String(acct)) onUnlock("acct", pin);else setErr("Incorrect PIN");
+            if (pin === String(stored)) done("owner", pin);else if (acct && pin === String(acct)) done("acct", pin);else setErr("Incorrect PIN");
             return _context2.a(2);
           case 8:
             if (!(pin.length < 4)) {
@@ -2785,7 +2887,7 @@ function Lock(_ref) {
             _context2.n = 11;
             return saveShared(K.ownerpin, pin);
           case 11:
-            onUnlock("owner", pin);
+            done("owner", pin);
           case 12:
             return _context2.a(2);
         }
@@ -2877,7 +2979,25 @@ function Lock(_ref) {
       fontSize: 13,
       marginBottom: 10
     }
-  }, err), React.createElement(Btn, {
+  }, err), !asAcct && React.createElement("label", {
+    "data-keepsigned": true,
+    style: {
+      display: "flex",
+      alignItems: "center",
+      justifyContent: "center",
+      gap: 8,
+      color: T.mid,
+      fontSize: 13,
+      margin: "2px 0 14px",
+      cursor: "pointer"
+    }
+  }, React.createElement("input", {
+    type: "checkbox",
+    checked: keep,
+    onChange: function onChange(e) {
+      return setKeep(e.target.checked);
+    }
+  }), " Keep me signed in on this device for 8 hours"), React.createElement(Btn, {
     kind: "primary",
     onClick: go,
     style: {
@@ -9303,6 +9423,50 @@ function ownKeys(e, r) { var t = Object.keys(e); if (Object.getOwnPropertySymbol
 
 
 
+var _excluded = ["visitIds"];
+
+
+
+
+
+
+
+
+
+function ownKeys(e, r) { var t = Object.keys(e); if (Object.getOwnPropertySymbols) { var o = Object.getOwnPropertySymbols(e); r && (o = o.filter(function (r) { return Object.getOwnPropertyDescriptor(e, r).enumerable; })), t.push.apply(t, o); } return t; }
+
+
+
+
+
+
+
+
+
+
+
+var _excluded = ["visitIds"];
+
+
+
+
+
+
+
+
+
+function ownKeys(e, r) { var t = Object.keys(e); if (Object.getOwnPropertySymbols) { var o = Object.getOwnPropertySymbols(e); r && (o = o.filter(function (r) { return Object.getOwnPropertyDescriptor(e, r).enumerable; })), t.push.apply(t, o); } return t; }
+
+
+
+
+
+
+
+
+
+
+
 function App() {
   var _useState = useState(function () {
       try {
@@ -9382,6 +9546,21 @@ function App() {
   useEffect(function () {
     if (unlocked) loadAll();
   }, [unlocked, loadAll]);
+  BK.tab = tab;
+  useEffect(function () {
+    if (!unlocked) return;
+    BK.goDash = function () {
+      setInvStart("");
+      setTab("dash");
+    };
+    BK.toast = setTopMsg;
+    bkInstall();
+    return function () {
+      bkRemove();
+      BK.goDash = null;
+      BK.toast = null;
+    };
+  }, [unlocked]);
   useEffect(function () {
     if (!unlocked) return;
     var f = function f() {
@@ -9524,10 +9703,16 @@ function App() {
     }
     return applyRestore;
   }();
-  var unlock = function unlock(m, pin) {
+  var unlock = function unlock(m, pin, keep) {
     try {
       sessionStorage.setItem("pvb-ok", m);
       sessionStorage.setItem("pvb-pin", m === "owner" ? pin : "");
+      if (keep) localStorage.setItem("pvb-keep", JSON.stringify({
+        exp: Date.now() + 8 * 3600 * 1000,
+        ok: m,
+        pin: m === "owner" ? pin : "",
+        auth: sessionStorage.getItem("pvb-auth") || ""
+      }));else localStorage.removeItem("pvb-keep");
     } catch (_unused3) {}
     setMode(m);
   };
@@ -9537,6 +9722,7 @@ function App() {
     try {
       sessionStorage.removeItem("pvb-ok");
       sessionStorage.removeItem("pvb-pin");
+      localStorage.removeItem("pvb-keep");
     } catch (_unused4) {}
     setMode("");
     setTab("dash");
@@ -9548,6 +9734,7 @@ function App() {
       try {
         sessionStorage.removeItem("pvb-ok");
         sessionStorage.removeItem("pvb-pin");
+        localStorage.removeItem("pvb-keep");
       } catch (_unused5) {}
       setMode("");
       setTab("dash");
