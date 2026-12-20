@@ -6883,26 +6883,879 @@ function CustomerEditor(_ref33) {
 }
 
 // ── Expenses ─────────────────────────────────────────────────────────────────
-function Expenses(_ref34) {
-  var data = _ref34.data,
-    save = _ref34.save,
-    ro = _ref34.ro;
-  var _useState73 = useState(null),
-    _useState74 = _slicedToArray(_useState73, 2),
-    edit = _useState74[0],
-    setEdit = _useState74[1];
-  var _useState75 = useState("All"),
-    _useState76 = _slicedToArray(_useState75, 2),
-    cat = _useState76[0],
-    setCat = _useState76[1];
-  var _useState77 = useState("month"),
-    _useState78 = _slicedToArray(_useState77, 2),
-    per = _useState78[0],
-    setPer = _useState78[1];
-  var _useState79 = useState(null),
-    _useState80 = _slicedToArray(_useState79, 2),
-    del = _useState80[0],
-    setDel = _useState80[1];
+function rcParse(name) {
+  var base = String(name || "").replace(/\.[a-z0-9]+$/i, "");
+  var m = base.match(/^(\d{4}-\d{2}-\d{2})-CAD(-?[\d,]+(?:\.\d+)?)-(.*?)(?:-(\d{4,}))?$/i);
+  if (!m) return null;
+  var rest = m[3],
+    k = rest.indexOf("-");
+  var cat = (k < 0 ? rest : rest.slice(0, k)).replace(/_/g, "/").replace(/\s+/g, " ").trim();
+  var vendor = (k < 0 ? "" : rest.slice(k + 1)).replace(/(\w)_s\b/g, "$1's").replace(/_/g, " ").replace(/\s+/g, " ").trim();
+  var amt = r2(Math.abs(parseFloat(m[2].replace(/,/g, ""))));
+  return isNaN(amt) ? null : {
+    date: m[1],
+    amt: amt,
+    cat: cat,
+    vendor: vendor,
+    id: m[4] || ""
+  };
+}
+function rcTok(s) {
+  return String(s || "").toLowerCase().replace(/[^a-z0-9 ]+/g, " ").split(/\s+/).filter(function (w) {
+    return w.length >= 3;
+  });
+}
+function rcScore(a, b) {
+  var x = rcTok(a),
+    y = rcTok(b);
+  return x.filter(function (w) {
+    return y.some(function (v) {
+      return v === w || v.indexOf(w) === 0 || w.indexOf(v) === 0;
+    });
+  }).length;
+}
+function rcAmtOk(p, e) {
+  var t = parseFloat(e.amount) || 0,
+    h = parseFloat(e.hst) || 0;
+  return Math.abs(t - p) < 0.015 || Math.abs(t - h - p) < 0.015 || h > 0 && Math.abs(t + h - p) < 0.015;
+}
+function rcMatch(items, exps) {
+  var used = {},
+    matched = [],
+    rest = [];
+  var free = exps.filter(function (e) {
+    return !e.receipt;
+  });
+  items.forEach(function (it) {
+    var p = it.p;
+    if (!p) {
+      rest.push(it);
+      return;
+    }
+    var c = free.filter(function (e) {
+      return !used[e.id] && e.date === p.date && rcAmtOk(p.amt, e);
+    });
+    if (!c.length) {
+      rest.push(it);
+      return;
+    }
+    c.sort(function (a, b) {
+      return rcScore(b.vendor, p.vendor) - rcScore(a.vendor, p.vendor);
+    });
+    used[c[0].id] = 1;
+    matched.push(Object.assign({}, it, {
+      exp: c[0]
+    }));
+  });
+  return {
+    matched: matched,
+    rest: rest
+  };
+}
+function ReceiptImport(_ref) {
+  var data = _ref.data,
+    save = _ref.save,
+    onClose = _ref.onClose;
+  var _useState = useState("pick"),
+    _useState2 = _slicedToArray(_useState, 2),
+    phase = _useState2[0],
+    setPhase = _useState2[1];
+  var _useState3 = useState(null),
+    _useState4 = _slicedToArray(_useState3, 2),
+    plan = _useState4[0],
+    setPlan = _useState4[1];
+  var _useState5 = useState({
+      n: 0,
+      of: 0,
+      fail: 0
+    }),
+    _useState6 = _slicedToArray(_useState5, 2),
+    prog = _useState6[0],
+    setProg = _useState6[1];
+  var _useState7 = useState([]),
+    _useState8 = _slicedToArray(_useState7, 2),
+    rest = _useState8[0],
+    setRest = _useState8[1];
+  var _useState9 = useState(null),
+    _useState0 = _slicedToArray(_useState9, 2),
+    res = _useState0[0],
+    setRes = _useState0[1];
+  var _useState1 = useState(0),
+    _useState10 = _slicedToArray(_useState1, 2),
+    tick = _useState10[0],
+    setTick = _useState10[1];
+  var _useState11 = useState(null),
+    _useState12 = _slicedToArray(_useState11, 2),
+    busyKey = _useState12[0],
+    setBusyKey = _useState12[1];
+  var _useState13 = useState(25),
+    _useState14 = _slicedToArray(_useState13, 2),
+    limit = _useState14[0],
+    setLimit = _useState14[1];
+  var _useState15 = useState(""),
+    _useState16 = _slicedToArray(_useState15, 2),
+    note = _useState16[0],
+    setNote = _useState16[1];
+  var _useState17 = useState(false),
+    _useState18 = _slicedToArray(_useState17, 2),
+    ask = _useState18[0],
+    setAsk = _useState18[1];
+  var cur = useRef(data.expenses || []);
+  var stop = useRef(false);
+  useEffect(function () {
+    return function () {
+      stop.current = true;
+    };
+  }, []);
+  var rate = data.settings.taxRate;
+  var commit = function commit(list) {
+    cur.current = list;
+    save("expenses", list);
+    setTick(function (t) {
+      return t + 1;
+    });
+  };
+  var shrinkUpload = function () {
+    var _shrinkUpload = _asyncToGenerator(_regenerator().m(function _callee(file, p) {
+      var u, img, dataUrl, nm, url;
+      return _regenerator().w(function (_context) {
+        while (1) switch (_context.p = _context.n) {
+          case 0:
+            u = URL.createObjectURL(file);
+            _context.p = 1;
+            _context.n = 2;
+            return new Promise(function (rs) {
+              var i = new Image();
+              i.onload = function () {
+                return rs(i);
+              };
+              i.onerror = function () {
+                return rs(null);
+              };
+              i.src = u;
+            });
+          case 2:
+            img = _context.v;
+            if (img) {
+              _context.n = 3;
+              break;
+            }
+            return _context.a(2, null);
+          case 3:
+            dataUrl = renderImg(img, null, 1600, 0.72);
+            nm = "receipt-" + (p && p.date ? p.date : "x") + "-" + (p && p.id ? p.id : Math.random().toString(36).slice(2, 8)) + "-" + Math.random().toString(36).slice(2, 6) + ".jpg";
+            _context.n = 4;
+            return uploadReceipt(dataUrl, nm);
+          case 4:
+            url = _context.v;
+            if (url) {
+              _context.n = 6;
+              break;
+            }
+            _context.n = 5;
+            return uploadReceipt(dataUrl, nm.replace(".jpg", "b.jpg"));
+          case 5:
+            url = _context.v;
+          case 6:
+            return _context.a(2, url);
+          case 7:
+            _context.p = 7;
+            URL.revokeObjectURL(u);
+            return _context.f(7);
+          case 8:
+            return _context.a(2);
+        }
+      }, _callee, null, [[1,, 7, 8]]);
+    }));
+    function shrinkUpload(_x, _x2) {
+      return _shrinkUpload.apply(this, arguments);
+    }
+    return shrinkUpload;
+  }();
+  var mkExp = function mkExp(p, url) {
+    var cat = fbCategory(p.cat + " " + p.vendor);
+    var r = NO_HST_CATS.includes(cat) ? 0 : parseFloat(rate) || 0;
+    return {
+      id: uid() + Math.random(),
+      date: p.date,
+      vendor: p.vendor || p.cat,
+      category: cat,
+      amount: p.amt,
+      hst: p.amt && r ? r2(p.amt * r / (100 + r)) : "",
+      method: "Credit card",
+      notes: "",
+      receipt: url,
+      imported: "receipt-photo"
+    };
+  };
+  var onPick = function onPick(files) {
+    var all = Array.from(files || []);
+    var imgs = all.filter(function (f) {
+      return /^image\//.test(f.type) || /\.(jpe?g|png|webp)$/i.test(f.name);
+    });
+    var m = rcMatch(imgs.map(function (f) {
+      return {
+        file: f,
+        p: rcParse(f.name)
+      };
+    }), cur.current);
+    var already = 0;
+    var todo = [];
+    m.rest.forEach(function (it) {
+      if (it.p && cur.current.some(function (e) {
+        return e.receipt && e.date === it.p.date && rcAmtOk(it.p.amt, e);
+      })) already++;else todo.push(it);
+    });
+    setPlan({
+      total: all.length,
+      imgs: imgs.length,
+      matched: m.matched,
+      rest: todo,
+      already: already
+    });
+    setPhase("plan");
+  };
+  var start = function () {
+    var _start = _asyncToGenerator(_regenerator().m(function _callee2() {
+      var list, done, n, fail, since, ok, flush, _loop, i, left;
+      return _regenerator().w(function (_context3) {
+        while (1) switch (_context3.n) {
+          case 0:
+            list = plan.matched;
+            stop.current = false;
+            setPhase("run");
+            setProg({
+              n: 0,
+              of: list.length,
+              fail: 0
+            });
+            done = {};
+            n = 0, fail = 0, since = 0, ok = 0;
+            flush = function flush() {
+              if (!since) return;
+              var next = cur.current.map(function (e) {
+                return done[e.id] ? Object.assign({}, e, {
+                  receipt: done[e.id]
+                }) : e;
+              });
+              since = 0;
+              commit(next);
+            };
+            _loop = _regenerator().m(function _loop() {
+              var chunk, out;
+              return _regenerator().w(function (_context2) {
+                while (1) switch (_context2.n) {
+                  case 0:
+                    chunk = list.slice(i, i + 3);
+                    _context2.n = 1;
+                    return Promise.all(chunk.map(function (it) {
+                      return shrinkUpload(it.file, it.p);
+                    }));
+                  case 1:
+                    out = _context2.v;
+                    out.forEach(function (u, k) {
+                      if (u) {
+                        done[chunk[k].exp.id] = u;
+                        since++;
+                        ok++;
+                      } else fail++;
+                    });
+                    n += chunk.length;
+                    setProg({
+                      n: n,
+                      of: list.length,
+                      fail: fail
+                    });
+                    if (since >= 25) flush();
+                  case 2:
+                    return _context2.a(2);
+                }
+              }, _loop);
+            });
+            i = 0;
+          case 1:
+            if (!(i < list.length && !stop.current)) {
+              _context3.n = 3;
+              break;
+            }
+            return _context3.d(_regeneratorValues(_loop()), 2);
+          case 2:
+            i += 3;
+            _context3.n = 1;
+            break;
+          case 3:
+            flush();
+            left = list.filter(function (it) {
+              return !done[it.exp.id];
+            });
+            setRest(left.concat(plan.rest));
+            setRes({
+              ok: ok,
+              already: plan.already,
+              stopped: stop.current,
+              fail: fail
+            });
+            setPhase("done");
+          case 4:
+            return _context3.a(2);
+        }
+      }, _callee2);
+    }));
+    function start() {
+      return _start.apply(this, arguments);
+    }
+    return start;
+  }();
+  var cands = function cands(it) {
+    var p = it.p;
+    if (!p) return [];
+    return cur.current.filter(function (e) {
+      return !e.receipt;
+    }).map(function (e) {
+      return {
+        e: e,
+        d: Math.abs(daysBetween(p.date, e.date)),
+        a: rcAmtOk(p.amt, e) ? 0 : 1,
+        s: rcScore(e.vendor, p.vendor)
+      };
+    }).filter(function (x) {
+      return x.d <= 31 || x.a === 0;
+    }).sort(function (x, y) {
+      return x.a - y.a || x.d - y.d || y.s - x.s;
+    }).slice(0, 8);
+  };
+  var assign = function () {
+    var _assign = _asyncToGenerator(_regenerator().m(function _callee3(it, expKey) {
+      var url;
+      return _regenerator().w(function (_context4) {
+        while (1) switch (_context4.n) {
+          case 0:
+            setBusyKey(it.file.name);
+            setNote("");
+            _context4.n = 1;
+            return shrinkUpload(it.file, it.p);
+          case 1:
+            url = _context4.v;
+            if (url) {
+              commit(cur.current.map(function (e) {
+                return String(e.id) === expKey ? Object.assign({}, e, {
+                  receipt: url
+                }) : e;
+              }));
+              setRest(function (r) {
+                return r.filter(function (x) {
+                  return x !== it;
+                });
+              });
+              setRes(function (x) {
+                return x ? Object.assign({}, x, {
+                  ok: x.ok + 1
+                }) : x;
+              });
+            } else setNote("That photo could not be uploaded. Check your connection and try again.");
+            setBusyKey(null);
+          case 2:
+            return _context4.a(2);
+        }
+      }, _callee3);
+    }));
+    function assign(_x3, _x4) {
+      return _assign.apply(this, arguments);
+    }
+    return assign;
+  }();
+  var createOne = function () {
+    var _createOne = _asyncToGenerator(_regenerator().m(function _callee4(it) {
+      var url;
+      return _regenerator().w(function (_context5) {
+        while (1) switch (_context5.n) {
+          case 0:
+            setBusyKey(it.file.name);
+            setNote("");
+            _context5.n = 1;
+            return shrinkUpload(it.file, it.p);
+          case 1:
+            url = _context5.v;
+            if (url) {
+              commit(cur.current.concat([mkExp(it.p, url)]));
+              setRest(function (r) {
+                return r.filter(function (x) {
+                  return x !== it;
+                });
+              });
+              setRes(function (x) {
+                return x ? Object.assign({}, x, {
+                  ok: x.ok + 1
+                }) : x;
+              });
+            } else setNote("That photo could not be uploaded. Check your connection and try again.");
+            setBusyKey(null);
+          case 2:
+            return _context5.a(2);
+        }
+      }, _callee4);
+    }));
+    function createOne(_x5) {
+      return _createOne.apply(this, arguments);
+    }
+    return createOne;
+  }();
+  var createAll = function () {
+    var _createAll = _asyncToGenerator(_regenerator().m(function _callee5() {
+      var list, made, add, gone, _loop2, i;
+      return _regenerator().w(function (_context7) {
+        while (1) switch (_context7.n) {
+          case 0:
+            setAsk(false);
+            setNote("");
+            list = rest.filter(function (it) {
+              return it.p;
+            });
+            made = 0;
+            add = [], gone = [];
+            _loop2 = _regenerator().m(function _loop2() {
+              var chunk, out;
+              return _regenerator().w(function (_context6) {
+                while (1) switch (_context6.n) {
+                  case 0:
+                    chunk = list.slice(i, i + 3);
+                    setBusyKey("all " + Math.min(i + 3, list.length) + " of " + list.length);
+                    _context6.n = 1;
+                    return Promise.all(chunk.map(function (it) {
+                      return shrinkUpload(it.file, it.p);
+                    }));
+                  case 1:
+                    out = _context6.v;
+                    out.forEach(function (u, k) {
+                      if (u) {
+                        add.push(mkExp(chunk[k].p, u));
+                        gone.push(chunk[k]);
+                        made++;
+                      }
+                    });
+                    if (add.length >= 25) {
+                      commit(cur.current.concat(add.splice(0, add.length)));
+                    }
+                  case 2:
+                    return _context6.a(2);
+                }
+              }, _loop2);
+            });
+            i = 0;
+          case 1:
+            if (!(i < list.length)) {
+              _context7.n = 3;
+              break;
+            }
+            return _context7.d(_regeneratorValues(_loop2()), 2);
+          case 2:
+            i += 3;
+            _context7.n = 1;
+            break;
+          case 3:
+            if (add.length) commit(cur.current.concat(add));
+            setRest(function (r) {
+              return r.filter(function (x) {
+                return gone.indexOf(x) < 0;
+              });
+            });
+            setRes(function (x) {
+              return x ? Object.assign({}, x, {
+                ok: x.ok + made
+              }) : x;
+            });
+            if (made < list.length) setNote(list.length - made + " photo(s) could not be uploaded and are still in the list.");
+            setBusyKey(null);
+          case 4:
+            return _context7.a(2);
+        }
+      }, _callee5);
+    }));
+    function createAll() {
+      return _createAll.apply(this, arguments);
+    }
+    return createAll;
+  }();
+  var selS = {
+    background: T.card2,
+    color: T.text,
+    border: "1px solid " + T.line2,
+    borderRadius: 8,
+    padding: 10,
+    width: "100%",
+    fontSize: 14,
+    marginBottom: 8
+  };
+  var estMb = plan ? Math.round((plan.matched.length + plan.rest.filter(function (x) {
+    return x.p;
+  }).length) * 0.3) : 0;
+  return React.createElement(Sheet, {
+    wide: true,
+    title: "Import receipt photos",
+    onClose: onClose
+  }, phase === "pick" && React.createElement("div", null, React.createElement("div", {
+    style: {
+      fontSize: 14,
+      color: T.mid,
+      lineHeight: 1.55,
+      marginBottom: 14
+    }
+  }, "Unzip the FreshBooks receipts folder first. Then choose all the pictures at once (in the file window press ", React.createElement("b", null, "Ctrl + A"), "). Books reads the date and amount from each file name and attaches the photo to the matching expense. Photos are shrunk before upload so they use little storage."), React.createElement("label", {
+    style: {
+      display: "flex",
+      alignItems: "center",
+      justifyContent: "center",
+      gap: 8,
+      border: "1.5px dashed " + T.line2,
+      borderRadius: 10,
+      padding: 22,
+      color: T.green,
+      fontWeight: 700,
+      cursor: "pointer"
+    }
+  }, React.createElement(Ico, {
+    n: "camera"
+  }), " Choose receipt pictures", React.createElement("input", {
+    "data-rcpick": true,
+    type: "file",
+    accept: "image/*",
+    multiple: true,
+    style: {
+      display: "none"
+    },
+    onChange: function onChange(ev) {
+      return onPick(ev.target.files);
+    }
+  })), React.createElement("div", {
+    style: {
+      fontSize: 12,
+      color: T.dim,
+      marginTop: 10,
+      lineHeight: 1.5
+    }
+  }, "Tip: import the FreshBooks expenses file first (Settings \u2192 Import from FreshBooks) so there are expenses to attach the photos to.")), phase === "plan" && plan && React.createElement("div", null, React.createElement("div", {
+    style: {
+      fontSize: 15,
+      color: T.text,
+      fontWeight: 700,
+      marginBottom: 8
+    }
+  }, plan.imgs, " picture", plan.imgs === 1 ? "" : "s", " selected"), React.createElement("div", {
+    style: {
+      display: "grid",
+      gap: 6,
+      fontSize: 14,
+      color: T.mid,
+      marginBottom: 12,
+      lineHeight: 1.5
+    }
+  }, React.createElement("div", {
+    "data-rcmatched": true
+  }, "\u2713 ", React.createElement("b", {
+    style: {
+      color: T.text
+    }
+  }, plan.matched.length), " matched to an expense (same date and amount)"), plan.already > 0 && React.createElement("div", null, "\u2022 ", plan.already, " already have a photo and will be skipped"), React.createElement("div", {
+    "data-rcunmatched": true
+  }, "\u2022 ", React.createElement("b", {
+    style: {
+      color: T.text
+    }
+  }, plan.rest.length), " have no matching expense. You can attach them by hand afterwards."), plan.total > plan.imgs && React.createElement("div", null, "\u2022 ", plan.total - plan.imgs, " file(s) were not pictures and are ignored")), plan.matched.length > 0 && React.createElement("div", {
+    style: {
+      background: T.card2,
+      border: "1px solid " + T.line,
+      borderRadius: 10,
+      padding: 10,
+      marginBottom: 12
+    }
+  }, React.createElement("div", {
+    style: {
+      fontSize: 11,
+      color: T.dim,
+      marginBottom: 4,
+      fontWeight: 700
+    }
+  }, "SAMPLE OF MATCHES"), plan.matched.slice(0, 4).map(function (it, k) {
+    return React.createElement("div", {
+      key: k,
+      style: {
+        fontSize: 12,
+        color: T.mid,
+        lineHeight: 1.5
+      }
+    }, fmtDate(it.p.date), " \xB7 ", money(it.p.amt), " \xB7 ", it.p.vendor || it.p.cat, " \u2192 ", React.createElement("b", {
+      style: {
+        color: T.text
+      }
+    }, it.exp.vendor || it.exp.category));
+  })), React.createElement("div", {
+    style: {
+      fontSize: 12,
+      color: T.dim,
+      marginBottom: 14,
+      lineHeight: 1.5
+    }
+  }, "Uploading uses roughly ", estMb, " MB of your 1 GB free storage. Keep this window open until it finishes."), React.createElement("div", {
+    style: {
+      display: "flex",
+      gap: 8
+    }
+  }, React.createElement(Btn, {
+    onClick: function onClick() {
+      setPlan(null);
+      setPhase("pick");
+    },
+    style: {
+      flex: 1
+    }
+  }, "Choose again"), React.createElement(Btn, {
+    kind: "primary",
+    "data-rcstart": true,
+    disabled: !plan.matched.length && !plan.rest.length,
+    onClick: function onClick() {
+      return plan.matched.length ? start() : (setRest(plan.rest), setRes({
+        ok: 0,
+        already: plan.already,
+        stopped: false,
+        fail: 0
+      }), setPhase("done"));
+    },
+    style: {
+      flex: 2
+    }
+  }, plan.matched.length ? "Attach " + plan.matched.length + " photos" : "Review unmatched"))), phase === "run" && React.createElement("div", null, React.createElement("div", {
+    "data-rcprog": true,
+    style: {
+      fontSize: 15,
+      color: T.text,
+      fontWeight: 700,
+      marginBottom: 8
+    }
+  }, "Uploading ", Math.min(prog.n, prog.of), " of ", prog.of, "\u2026"), React.createElement("div", {
+    style: {
+      height: 10,
+      background: T.card2,
+      borderRadius: 6,
+      overflow: "hidden",
+      marginBottom: 10
+    }
+  }, React.createElement("div", {
+    style: {
+      height: "100%",
+      width: (prog.of ? Math.round(100 * prog.n / prog.of) : 0) + "%",
+      background: T.green
+    }
+  })), prog.fail > 0 && React.createElement("div", {
+    style: {
+      fontSize: 13,
+      color: T.amber,
+      marginBottom: 8
+    }
+  }, prog.fail, " could not be uploaded (they will be listed at the end)"), React.createElement("div", {
+    style: {
+      fontSize: 12,
+      color: T.dim,
+      marginBottom: 12
+    }
+  }, "Keep this window open. Photos already attached are saved as it goes."), React.createElement(Btn, {
+    onClick: function onClick() {
+      stop.current = true;
+    },
+    style: {
+      width: "100%"
+    }
+  }, "Stop")), phase === "done" && res && React.createElement("div", null, React.createElement("div", {
+    "data-rcdone": true,
+    style: {
+      fontSize: 15,
+      color: T.text,
+      fontWeight: 700,
+      marginBottom: 6
+    }
+  }, res.ok, " photo", res.ok === 1 ? "" : "s", " attached", res.stopped ? " (stopped early)" : ""), React.createElement("div", {
+    style: {
+      fontSize: 13,
+      color: T.mid,
+      marginBottom: 12,
+      lineHeight: 1.5
+    }
+  }, res.already > 0 ? res.already + " already had a photo. " : "", rest.length ? rest.length + " left to place by hand." : "Nothing left over."), note && React.createElement("div", {
+    style: {
+      fontSize: 13,
+      color: T.amber,
+      marginBottom: 10
+    }
+  }, note), busyKey && React.createElement("div", {
+    style: {
+      fontSize: 13,
+      color: T.mid,
+      marginBottom: 10
+    }
+  }, "Working\u2026 ", busyKey.indexOf("all") === 0 ? busyKey.slice(4) : ""), rest.length > 0 && React.createElement("div", null, rest.some(function (it) {
+    return it.p;
+  }) && React.createElement("div", {
+    style: {
+      marginBottom: 12
+    }
+  }, ask ? React.createElement("div", {
+    style: {
+      background: T.card2,
+      border: "1px solid " + T.line,
+      borderRadius: 10,
+      padding: 12
+    }
+  }, React.createElement("div", {
+    style: {
+      fontSize: 13,
+      color: T.mid,
+      lineHeight: 1.5,
+      marginBottom: 10
+    }
+  }, "This adds ", rest.filter(function (it) {
+    return it.p;
+  }).length, " new expenses from the file names (date, amount, vendor). Only do this if those purchases are not already in Expenses."), React.createElement("div", {
+    style: {
+      display: "flex",
+      gap: 8
+    }
+  }, React.createElement(Btn, {
+    onClick: function onClick() {
+      return setAsk(false);
+    },
+    style: {
+      flex: 1
+    }
+  }, "Cancel"), React.createElement(Btn, {
+    kind: "primary",
+    "data-rcmake": true,
+    onClick: createAll,
+    style: {
+      flex: 2
+    }
+  }, "Yes, add them"))) : React.createElement(Btn, {
+    disabled: !!busyKey,
+    onClick: function onClick() {
+      return setAsk(true);
+    },
+    style: {
+      width: "100%"
+    }
+  }, "Create an expense for each of the ", rest.filter(function (it) {
+    return it.p;
+  }).length, " leftover photos")), React.createElement("div", {
+    style: {
+      fontSize: 11,
+      color: T.dim,
+      fontWeight: 700,
+      marginBottom: 6
+    }
+  }, "LEFT OVER"), rest.slice(0, limit).map(function (it, k) {
+    var cs = cands(it),
+      bz = busyKey === it.file.name;
+    return React.createElement(Card, {
+      key: it.file.name + k,
+      style: {
+        padding: 12,
+        marginBottom: 8,
+        opacity: bz ? 0.6 : 1
+      }
+    }, React.createElement("div", {
+      style: {
+        fontWeight: 700,
+        color: T.text,
+        fontSize: 14
+      }
+    }, it.p ? fmtDate(it.p.date) + " · " + money(it.p.amt) + " · " + (it.p.vendor || it.p.cat) : it.file.name), it.p && React.createElement("div", {
+      style: {
+        fontSize: 11,
+        color: T.faint,
+        wordBreak: "break-all",
+        marginBottom: 8
+      }
+    }, it.file.name), it.p ? React.createElement("div", null, React.createElement("select", {
+      "data-rcsel": true,
+      disabled: !!busyKey,
+      value: "",
+      onChange: function onChange(ev) {
+        return ev.target.value && assign(it, ev.target.value);
+      },
+      style: selS
+    }, React.createElement("option", {
+      value: ""
+    }, cs.length ? "Attach to an expense…" : "No expense nearby"), cs.map(function (x) {
+      return React.createElement("option", {
+        key: x.e.id,
+        value: String(x.e.id)
+      }, (x.a === 0 ? "✓ " : "") + fmtDate(x.e.date) + " · " + (x.e.vendor || x.e.category) + " · " + money(x.e.amount));
+    })), React.createElement(Btn, {
+      disabled: !!busyKey,
+      onClick: function onClick() {
+        return createOne(it);
+      },
+      style: {
+        width: "100%"
+      }
+    }, "Create expense from this photo")) : React.createElement("div", {
+      style: {
+        fontSize: 12,
+        color: T.dim
+      }
+    }, "The name is not in the FreshBooks format. Attach it from the expense itself."));
+  }), rest.length > limit && React.createElement(Btn, {
+    onClick: function onClick() {
+      return setLimit(function (l) {
+        return l + 25;
+      });
+    },
+    style: {
+      width: "100%"
+    }
+  }, "Show more (", rest.length - limit, " more)")), React.createElement(Btn, {
+    kind: "primary",
+    onClick: onClose,
+    style: {
+      width: "100%",
+      marginTop: 12
+    }
+  }, "Done")));
+}
+var _excluded = ["isNew"];
+
+
+
+
+
+
+
+
+
+
+
+function Expenses(_ref) {
+  var data = _ref.data,
+    save = _ref.save,
+    ro = _ref.ro;
+  var _useState = useState(null),
+    _useState2 = _slicedToArray(_useState, 2),
+    edit = _useState2[0],
+    setEdit = _useState2[1];
+  var _useState3 = useState("All"),
+    _useState4 = _slicedToArray(_useState3, 2),
+    cat = _useState4[0],
+    setCat = _useState4[1];
+  var _useState5 = useState("month"),
+    _useState6 = _slicedToArray(_useState5, 2),
+    per = _useState6[0],
+    setPer = _useState6[1];
+  var _useState7 = useState(null),
+    _useState8 = _slicedToArray(_useState7, 2),
+    del = _useState8[0],
+    setDel = _useState8[1];
+  var _useState9 = useState(false),
+    _useState0 = _slicedToArray(_useState9, 2),
+    rcOpen = _useState0[0],
+    setRcOpen = _useState0[1];
   var range = periodRange(per);
   var list = data.expenses.filter(function (e) {
     return (cat === "All" || e.category === cat) && (per === "all" || inRange(e.date, range));
@@ -6915,10 +7768,23 @@ function Expenses(_ref34) {
   var hst = r2(list.reduce(function (s, e) {
     return s + (parseFloat(e.hst) || 0);
   }, 0));
-  return /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement(H, {
+  return React.createElement("div", null, React.createElement(H, {
     title: "Expenses",
     sub: "".concat(money(total), " \xB7 HST paid ").concat(money(hst)),
-    right: ro ? null : /*#__PURE__*/React.createElement(Btn, {
+    right: ro ? null : React.createElement("div", {
+      style: {
+        display: "flex",
+        gap: 8
+      }
+    }, React.createElement(Btn, {
+      "data-rcopen": true,
+      onClick: function onClick() {
+        return setRcOpen(true);
+      }
+    }, React.createElement(Ico, {
+      n: "camera",
+      size: 16
+    }), " Photos"), React.createElement(Btn, {
       kind: "primary",
       onClick: function onClick() {
         return setEdit({
@@ -6934,12 +7800,12 @@ function Expenses(_ref34) {
           isNew: true
         });
       }
-    }, /*#__PURE__*/React.createElement(Ico, {
+    }, React.createElement(Ico, {
       n: "plus",
       size: 16,
       sw: 2.4
-    }), " Add")
-  }), /*#__PURE__*/React.createElement(Chips, {
+    }), " Add"))
+  }), React.createElement(Chips, {
     value: per,
     onChange: setPer,
     options: [{
@@ -6958,21 +7824,21 @@ function Expenses(_ref34) {
       v: "all",
       l: "All"
     }]
-  }), /*#__PURE__*/React.createElement(Chips, {
+  }), React.createElement(Chips, {
     value: cat,
     onChange: setCat,
-    options: ["All"].concat(EXP_CATS)
-  }), list.length === 0 ? /*#__PURE__*/React.createElement(Empty, {
+    options: ["All"].concat(_toConsumableArray(EXP_CATS))
+  }), list.length === 0 ? React.createElement(Empty, {
     icon: "receipt",
     title: "No expenses",
     sub: "Log fuel, supplies and other costs with a receipt photo."
-  }) : /*#__PURE__*/React.createElement("div", {
+  }) : React.createElement("div", {
     style: {
       display: "grid",
       gap: 8
     }
   }, list.map(function (e) {
-    return /*#__PURE__*/React.createElement(Card, {
+    return React.createElement(Card, {
       key: e.id,
       onClick: function onClick() {
         return ro ? e.receipt && window.open(e.receipt, "_blank") : setEdit(e);
@@ -6985,14 +7851,14 @@ function Expenses(_ref34) {
         gap: 10,
         alignItems: "center"
       }
-    }, /*#__PURE__*/React.createElement("div", {
+    }, React.createElement("div", {
       style: {
         display: "flex",
         gap: 12,
         alignItems: "center",
         minWidth: 0
       }
-    }, e.receipt ? /*#__PURE__*/React.createElement("img", {
+    }, e.receipt ? React.createElement("img", {
       src: e.receipt,
       alt: "",
       style: {
@@ -7003,7 +7869,7 @@ function Expenses(_ref34) {
         border: "1px solid ".concat(T.line),
         flexShrink: 0
       }
-    }) : /*#__PURE__*/React.createElement("div", {
+    }) : React.createElement("div", {
       style: {
         width: 42,
         height: 42,
@@ -7015,14 +7881,14 @@ function Expenses(_ref34) {
         color: T.faint,
         flexShrink: 0
       }
-    }, /*#__PURE__*/React.createElement(Ico, {
+    }, React.createElement(Ico, {
       n: "receipt",
       size: 18
-    })), /*#__PURE__*/React.createElement("div", {
+    })), React.createElement("div", {
       style: {
         minWidth: 0
       }
-    }, /*#__PURE__*/React.createElement("div", {
+    }, React.createElement("div", {
       style: {
         fontWeight: 700,
         color: T.text,
@@ -7031,14 +7897,14 @@ function Expenses(_ref34) {
         textOverflow: "ellipsis",
         whiteSpace: "nowrap"
       }
-    }, e.vendor || e.category), /*#__PURE__*/React.createElement("div", {
+    }, e.vendor || e.category), React.createElement("div", {
       style: {
         fontSize: 12,
         color: T.dim
       }
     }, e.category, " \xB7 ", fmtDate(e.date), e.bill ? (parseFloat(e.amount) || 0) - (e.payments || []).reduce(function (t, p) {
       return t + (parseFloat(p.amount) || 0);
-    }, 0) > 0.005 ? " · Unpaid bill" : " · Bill paid" : ""))), /*#__PURE__*/React.createElement("div", {
+    }, 0) > 0.005 ? " · Unpaid bill" : " · Bill paid" : ""))), React.createElement("div", {
       style: {
         fontWeight: 700,
         color: T.text,
@@ -7046,7 +7912,7 @@ function Expenses(_ref34) {
         flexShrink: 0
       }
     }, money(e.amount)));
-  })), edit && /*#__PURE__*/React.createElement(ExpenseEditor, {
+  })), edit && React.createElement(ExpenseEditor, {
     showBill: !!data.settings.showAccounting,
     e: edit,
     onClose: function onClose() {
@@ -7057,14 +7923,14 @@ function Expenses(_ref34) {
     },
     onSave: function onSave(x) {
       var isNew = x.isNew,
-        r = _objectWithoutProperties(x, _excluded8);
+        r = _objectWithoutProperties(x, _excluded);
       save("expenses", isNew ? [].concat(_toConsumableArray(data.expenses), [r]) : data.expenses.map(function (y) {
         return y.id === r.id ? r : y;
       }));
       setEdit(null);
     },
     defaultRate: data.settings.taxRate
-  }), del && /*#__PURE__*/React.createElement(Confirm, {
+  }), del && React.createElement(Confirm, {
     msg: "Delete this expense?",
     onNo: function onNo() {
       return setDel(null);
@@ -7075,6 +7941,12 @@ function Expenses(_ref34) {
       }));
       setDel(null);
       setEdit(null);
+    }
+  }), rcOpen && React.createElement(ReceiptImport, {
+    data: data,
+    save: save,
+    onClose: function onClose() {
+      return setRcOpen(false);
     }
   }));
 }
