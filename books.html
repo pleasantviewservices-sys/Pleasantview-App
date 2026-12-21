@@ -1646,7 +1646,7 @@ var PAY_ACCTS = [{
   kind: "business",
   card: true
 }, {
-  name: "Business debit",
+  name: "Business bank account",
   kind: "business",
   card: false
 }, {
@@ -1723,6 +1723,36 @@ function subList(main, st, cur) {
   });
   if (cur && out.indexOf(cur) < 0) out.push(cur);
   return out;
+}
+function catFor(main, sub, cur) {
+  var bySub = {
+    "Vehicle Loan Payment": "Vehicle financing (interest)",
+    "Vehicle Insurance": "Vehicle insurance",
+    "Gas": "Fuel",
+    "Repairs": "Vehicle & repairs",
+    "Vehicle Licensing": "Vehicle & repairs",
+    "Mileage": "Vehicle & repairs",
+    "Wages": "Wages",
+    "Business Insurance": "Insurance",
+    "Clothing": "Clothing & uniforms",
+    "Taxes & Licenses": "Licences & fees",
+    "Equipment": "Equipment & tools",
+    "Machinery": "Equipment & tools",
+    "Interest - Mortgage": "Other"
+  };
+  if (sub && bySub[sub] && (main === "Auto" || main === "Other" || main === "Rent or Lease")) return bySub[sub];
+  if (cur && CAT_MAIN[cur] === main) return cur;
+  var dm = {
+    "Auto": "Vehicle & repairs",
+    "Office": "Office & software",
+    "Contractors": "Subcontractors",
+    "Supplies": "Materials & supplies",
+    "Rent or Lease": "Yard / storage rental",
+    "Utilities": "Phone & internet",
+    "Meals & Entertainment": "Meals",
+    "Advertising": "Advertising"
+  };
+  return dm[main] || "Other";
 }
 function fbMainSub(parent, sub) {
   var p = String(parent || "").trim();
@@ -8100,6 +8130,18 @@ var _excluded = ["isNew"];
 
 
 
+var _excluded = ["isNew"];
+
+
+
+
+
+
+
+
+
+
+
 function Expenses(_ref) {
   var data = _ref.data,
     save = _ref.save,
@@ -8110,8 +8152,8 @@ function Expenses(_ref) {
     setEdit = _useState2[1];
   var _useState3 = useState("All"),
     _useState4 = _slicedToArray(_useState3, 2),
-    cat = _useState4[0],
-    setCat = _useState4[1];
+    sn = _useState4[0],
+    setSn = _useState4[1];
   var _useState5 = useState("month"),
     _useState6 = _slicedToArray(_useState5, 2),
     per = _useState6[0],
@@ -8146,8 +8188,13 @@ function Expenses(_ref) {
       return expMain(e) === m;
     });
   });
+  var subsUsed = mn === "All" ? [] : Array.from(new Set(data.expenses.filter(function (e) {
+    return expMain(e) === mn && e.sub;
+  }).map(function (e) {
+    return e.sub;
+  }))).sort();
   var list = data.expenses.filter(function (e) {
-    return (cat === "All" || e.category === cat) && (mn === "All" || expMain(e) === mn) && (acc === "All" || (e.account || "") === acc) && (per === "all" || inRange(e.date, range));
+    return (mn === "All" || expMain(e) === mn) && (sn === "All" || (e.sub || "") === sn) && (acc === "All" || (e.account || "") === acc) && (per === "all" || inRange(e.date, range));
   }).sort(function (a, b) {
     return (b.date || "").localeCompare(a.date || "") || b.id - a.id;
   });
@@ -8223,20 +8270,15 @@ function Expenses(_ref) {
     }
   }, "TYPE"), React.createElement(Chips, {
     value: mn,
-    onChange: setMn,
+    onChange: function onChange(v) {
+      setMn(v);
+      setSn("All");
+    },
     options: ["All"].concat(mainsUsed)
-  }), React.createElement("div", {
-    style: {
-      fontSize: 11,
-      fontWeight: 700,
-      color: T.dim,
-      letterSpacing: "0.06em",
-      margin: "0 0 4px"
-    }
-  }, "CATEGORY"), React.createElement(Chips, {
-    value: cat,
-    onChange: setCat,
-    options: ["All"].concat(_toConsumableArray(EXP_CATS))
+  }), mn !== "All" && subsUsed.length > 0 && React.createElement(Chips, {
+    value: sn,
+    onChange: setSn,
+    options: ["All"].concat(subsUsed)
   }), anyAcc && React.createElement(Chips, {
     value: acc,
     onChange: setAcc,
@@ -8329,6 +8371,15 @@ function Expenses(_ref) {
     }, money(e.amount)));
   })), edit && React.createElement(ExpenseEditor, {
     settings: data.settings,
+    onAddSub: function onAddSub(m, v) {
+      var c = Object.assign({}, data.settings.customSubs || {});
+      if (subsAll(m, data.settings).indexOf(v) < 0) {
+        c[m] = (c[m] || []).concat([v]);
+        save("settings", Object.assign({}, data.settings, {
+          customSubs: c
+        }));
+      }
+    },
     onSubs: function onSubs() {
       return setSubOpen(true);
     },
@@ -8396,6 +8447,26 @@ function ownKeys(e, r) { var t = Object.keys(e); if (Object.getOwnPropertySymbol
 
 
 
+function ownKeys(e, r) { var t = Object.keys(e); if (Object.getOwnPropertySymbols) { var o = Object.getOwnPropertySymbols(e); r && (o = o.filter(function (r) { return Object.getOwnPropertyDescriptor(e, r).enumerable; })), t.push.apply(t, o); } return t; }
+
+
+
+
+
+
+
+
+
+function ownKeys(e, r) { var t = Object.keys(e); if (Object.getOwnPropertySymbols) { var o = Object.getOwnPropertySymbols(e); r && (o = o.filter(function (r) { return Object.getOwnPropertyDescriptor(e, r).enumerable; })), t.push.apply(t, o); } return t; }
+
+
+
+
+
+
+
+
+
 function ExpenseEditor(_ref) {
   var e = _ref.e,
     onSave = _ref.onSave,
@@ -8405,7 +8476,8 @@ function ExpenseEditor(_ref) {
     showBill = _ref.showBill,
     accts = _ref.accts,
     settings = _ref.settings,
-    onSubs = _ref.onSubs;
+    onSubs = _ref.onSubs,
+    onAddSub = _ref.onAddSub;
   var _useState = useState(e),
     _useState2 = _slicedToArray(_useState, 2),
     f = _useState2[0],
@@ -8414,7 +8486,7 @@ function ExpenseEditor(_ref) {
     _useState4 = _slicedToArray(_useState3, 2),
     busy = _useState4[0],
     setBusy = _useState4[1];
-  var _useState5 = useState(!!e.hst),
+  var _useState5 = useState((parseFloat(e.hst) || 0) > 0),
     _useState6 = _slicedToArray(_useState5, 2),
     hstTouched = _useState6[0],
     setHstTouched = _useState6[1];
@@ -8445,14 +8517,33 @@ function ExpenseEditor(_ref) {
       });
     });
   };
-  var _useState7 = useState(null),
+  var _useState7 = useState(false),
     _useState8 = _slicedToArray(_useState7, 2),
-    pics = _useState8[0],
-    setPics = _useState8[1];
-  var _useState9 = useState(true),
+    newSub = _useState8[0],
+    setNewSub = _useState8[1],
+    _useState9 = useState(""),
     _useState0 = _slicedToArray(_useState9, 2),
-    useCrop = _useState0[0],
-    setUseCrop = _useState0[1];
+    newName = _useState0[0],
+    setNewName = _useState0[1];
+  var applyType = function applyType(m, sb) {
+    return setF(function (p) {
+      var cat = catFor(m, sb, p.category);
+      return Object.assign({}, p, {
+        main: m,
+        sub: sb,
+        category: cat,
+        hst: hstTouched ? p.hst : autoHst(p.amount, cat)
+      });
+    });
+  };
+  var _useState1 = useState(null),
+    _useState10 = _slicedToArray(_useState1, 2),
+    pics = _useState10[0],
+    setPics = _useState10[1];
+  var _useState11 = useState(true),
+    _useState12 = _slicedToArray(_useState11, 2),
+    useCrop = _useState12[0],
+    setUseCrop = _useState12[1];
   var store = function () {
     var _store = _asyncToGenerator(_regenerator().m(function _callee(data) {
       var url;
@@ -8567,47 +8658,7 @@ function ExpenseEditor(_ref) {
       return set("vendor", ev.target.value);
     },
     placeholder: "e.g. Canadian Tire"
-  }), React.createElement("div", {
-    style: {
-      display: "grid",
-      gridTemplateColumns: "minmax(0,1fr) minmax(0,1fr)",
-      gap: 10
-    }
-  }, React.createElement(TextIn, {
-    label: "Date",
-    type: "date",
-    value: f.date,
-    onChange: function onChange(ev) {
-      return set("date", ev.target.value);
-    }
-  }), React.createElement(Select, {
-    label: "Category",
-    value: f.category,
-    onChange: function onChange(ev) {
-      return setCategory(ev.target.value);
-    },
-    options: EXP_CATS
-  }), React.createElement(TextIn, {
-    label: f.bill ? "Bill total ($)" : "Total paid ($)",
-    type: "number",
-    inputMode: "decimal",
-    value: f.amount,
-    onChange: function onChange(ev) {
-      return setAmount(ev.target.value);
-    },
-    placeholder: "0.00"
-  }), React.createElement(TextIn, {
-    label: "HST included ($)",
-    type: "number",
-    inputMode: "decimal",
-    value: f.hst,
-    onChange: function onChange(ev) {
-      setHstTouched(true);
-      set("hst", ev.target.value);
-    },
-    placeholder: "0.00",
-    hint: "Auto-filled from the total. Edit if the receipt shows a different amount."
-  })), function () {
+  }), function () {
     var mv = f.main || expMain(f),
       so = [{
         v: "",
@@ -8617,8 +8668,11 @@ function ExpenseEditor(_ref) {
           v: x,
           l: x
         };
-      }));
-    return React.createElement("div", {
+      })).concat([{
+        v: "__new",
+        l: "＋ New sub-category…"
+      }]);
+    return React.createElement("div", null, React.createElement("div", {
       style: {
         display: "grid",
         gridTemplateColumns: "minmax(0,1fr) minmax(0,1fr)",
@@ -8629,23 +8683,57 @@ function ExpenseEditor(_ref) {
       "data-extype": true,
       value: mv,
       onChange: function onChange(ev) {
-        return setF(function (p) {
-          return Object.assign({}, p, {
-            main: ev.target.value,
-            sub: ""
-          });
-        });
+        return applyType(ev.target.value, "");
       },
       options: EXP_MAINS
     }), React.createElement(Select, {
       label: "Sub-category",
       "data-exsub": true,
-      value: f.sub || "",
+      value: newSub ? "__new" : f.sub || "",
       onChange: function onChange(ev) {
-        return set("sub", ev.target.value);
+        if (ev.target.value === "__new") {
+          setNewSub(true);
+          setNewName("");
+        } else {
+          setNewSub(false);
+          applyType(mv, ev.target.value);
+        }
       },
       options: so
-    }));
+    })), newSub && React.createElement("div", {
+      style: {
+        display: "flex",
+        gap: 8,
+        margin: "-4px 0 12px"
+      }
+    }, React.createElement("input", {
+      "data-exsubnew": true,
+      autoFocus: true,
+      value: newName,
+      onChange: function onChange(ev) {
+        return setNewName(ev.target.value);
+      },
+      placeholder: "New sub-category under " + mv,
+      style: Object.assign({}, inputStyle, {
+        flex: 1,
+        minWidth: 0
+      })
+    }), React.createElement(Btn, {
+      "data-exsubadd": true,
+      disabled: !newName.trim(),
+      onClick: function onClick() {
+        var v = newName.trim();
+        if (!v) return;
+        if (onAddSub) onAddSub(mv, v);
+        applyType(mv, v);
+        setNewSub(false);
+        setNewName("");
+      }
+    }, "Add"), React.createElement(Btn, {
+      onClick: function onClick() {
+        return setNewSub(false);
+      }
+    }, "Cancel")));
   }(), onSubs && React.createElement("div", {
     style: {
       margin: "-6px 0 12px"
@@ -8664,7 +8752,40 @@ function ExpenseEditor(_ref) {
       padding: 0,
       fontFamily: "inherit"
     }
-  }, "Show or hide sub-categories")), CAT_HINTS[f.category] && React.createElement("div", {
+  }, "Show or hide sub-categories")), React.createElement("div", {
+    style: {
+      display: "grid",
+      gridTemplateColumns: "minmax(0,1fr) minmax(0,1fr)",
+      gap: 10
+    }
+  }, React.createElement(TextIn, {
+    label: "Date",
+    type: "date",
+    value: f.date,
+    onChange: function onChange(ev) {
+      return set("date", ev.target.value);
+    }
+  }), React.createElement(TextIn, {
+    label: f.bill ? "Bill total ($)" : "Total paid ($)",
+    type: "number",
+    inputMode: "decimal",
+    value: f.amount,
+    onChange: function onChange(ev) {
+      return setAmount(ev.target.value);
+    },
+    placeholder: "0.00"
+  })), React.createElement(TextIn, {
+    label: "HST included ($)",
+    type: "number",
+    inputMode: "decimal",
+    value: f.hst,
+    onChange: function onChange(ev) {
+      setHstTouched(true);
+      set("hst", ev.target.value);
+    },
+    placeholder: "0.00",
+    hint: "Auto-filled from the total. Edit if the receipt shows a different amount."
+  }), CAT_HINTS[f.category] && React.createElement("div", {
     style: {
       background: "rgba(251,191,36,0.07)",
       border: "1px solid rgba(251,191,36,0.25)",
@@ -8727,7 +8848,7 @@ function ExpenseEditor(_ref) {
     onChange: function onChange(ev) {
       return set("method", ev.target.value);
     },
-    options: ["Credit card", "Debit", "Cash", "Bank transfer", "Cheque", "Other"]
+    options: ["Credit card", "Debit", "Direct withdrawal", "Interac e-Transfer", "Cash", "Bank transfer", "Cheque", "Other"]
   }), !f.bill && React.createElement(Select, {
     label: "Paid from",
     value: f.account || "",
@@ -10130,7 +10251,7 @@ function fbAccount(src) {
   var x = String(src || "").toLowerCase().trim();
   if (!x) return "";
   if (/visa|scene|scotia.*card/.test(x)) return "Scotia Visa";
-  if (x === "main" || x === "hst" || /business|operating|chequing|checking|debit/.test(x)) return "Business debit";
+  if (x === "main" || x === "hst" || /business|operating|chequing|checking|debit/.test(x)) return "Business bank account";
   if (/capital ?one/.test(x)) return "Capital One";
   return PAY_UNSET;
 }
@@ -10443,7 +10564,7 @@ function fbBuild(files, data, opt) {
       var vendor = fbGet(r, cV) || fbGet(r, cCat) || "Expense";
       var key = [date, fbNorm(vendor), total].join("|");
       var acct = cSrc ? fbAccount(fbGet(r, cSrc)) : "",
-        acctMethod = acct === "Scotia Visa" ? "Credit card" : acct === "Business debit" ? "Debit" : "";
+        acctMethod = acct === "Scotia Visa" ? "Credit card" : acct === "Business bank account" ? "Debit" : "";
       var ms = cPar ? fbMainSub(fbGet(r, cPar), cSub ? fbGet(r, cSub) : "") : {
         main: "",
         sub: ""
@@ -11172,6 +11293,7 @@ function bkMethod(desc, card) {
   if (/interac|e-?transfer|etransfer/.test(x)) return "Interac e-Transfer";
   if (/cheque|check|chq/.test(x)) return "Cheque";
   if (/\bcash\b/.test(x)) return "Cash";
+  if (/pre-?authorized (debit|payment)|\bpad\b|direct (debit|withdrawal)|\bwithdrawal\b/.test(x)) return "Direct withdrawal";
   return "Debit";
 }
 function bkVendor(desc) {
@@ -11191,7 +11313,7 @@ function bkGuess(name, text, accts) {
     }) ? n : "";
   };
   var g = function g(x) {
-    return (/capital ?one/.test(x) ? by("Capital One") : "") || (/scotialine|line of credit|line.of.credit/.test(x) ? by("Personal line of credit") : "") || (/scene|visa|5688/.test(x) ? by("Scotia Visa") : "") || (/business|6414|select.?account/.test(x) ? by("Business debit") : "");
+    return (/capital ?one/.test(x) ? by("Capital One") : "") || (/scotialine|line of credit|line.of.credit/.test(x) ? by("Personal line of credit") : "") || (/scene|visa|5688/.test(x) ? by("Scotia Visa") : "") || (/business|6414|select.?account/.test(x) ? by("Business bank account") : "");
   };
   return g(String(name || "").toLowerCase()) || g(String(text || "").slice(0, 800).toLowerCase()) || (accts[0] ? accts[0].name : "");
 }
@@ -12775,6 +12897,28 @@ function ownKeys(e, r) { var t = Object.keys(e); if (Object.getOwnPropertySymbol
 
 
 
+var _excluded = ["visitIds"];
+
+
+
+
+
+
+
+
+
+function ownKeys(e, r) { var t = Object.keys(e); if (Object.getOwnPropertySymbols) { var o = Object.getOwnPropertySymbols(e); r && (o = o.filter(function (r) { return Object.getOwnPropertyDescriptor(e, r).enumerable; })), t.push.apply(t, o); } return t; }
+
+
+
+
+
+
+
+
+
+
+
 function App() {
   var _useState = useState(function () {
       try {
@@ -12821,7 +12965,7 @@ function App() {
     rec = _useState16[0],
     setRec = _useState16[1];
   var loadAll = useCallback(_asyncToGenerator(_regenerator().m(function _callee() {
-    var _yield$Promise$all, _yield$Promise$all2, customers, invoices, expenses, settings, recurring, assets, journal;
+    var _yield$Promise$all, _yield$Promise$all2, customers, invoices, expenses, settings, recurring, assets, journal, OLD, NEW, st0;
     return _regenerator().w(function (_context) {
       while (1) switch (_context.n) {
         case 0:
@@ -12837,6 +12981,35 @@ function App() {
           recurring = _yield$Promise$all2[4];
           assets = _yield$Promise$all2[5];
           journal = _yield$Promise$all2[6];
+          OLD = "Business debit", NEW = "Business bank account";
+          if ((expenses || []).some(function (e) {
+            return e.account === OLD;
+          })) {
+            expenses = expenses.map(function (e) {
+              return e.account === OLD ? Object.assign({}, e, {
+                account: NEW
+              }) : e;
+            });
+            saveShared(K.expenses, expenses);
+          }
+          st0 = settings || {};
+          if ((st0.payAccounts || []).some(function (a) {
+            return a.name === OLD;
+          }) || (st0.bankSkip || []).some(function (k) {
+            return String(k).indexOf(OLD + "|") === 0;
+          })) {
+            settings = Object.assign({}, st0, {
+              payAccounts: (st0.payAccounts || []).map(function (a) {
+                return a.name === OLD ? Object.assign({}, a, {
+                  name: NEW
+                }) : a;
+              }),
+              bankSkip: (st0.bankSkip || []).map(function (k) {
+                return String(k).indexOf(OLD + "|") === 0 ? NEW + String(k).slice(OLD.length) : k;
+              })
+            });
+            saveShared(K.settings, settings);
+          }
           setData({
             customers: customers || [],
             invoices: invoices || [],
