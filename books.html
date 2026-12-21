@@ -8168,6 +8168,223 @@ var _excluded = ["isNew"];
 
 
 
+function expDupes(exps, ok) {
+  var nv = function nv(v) {
+    return String(v || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+  };
+  var dn = function dn(d) {
+    return Math.round(new Date((d || "1970-01-01") + "T12:00:00").getTime() / 86400000);
+  };
+  var byAmt = {};
+  exps.forEach(function (e) {
+    var a = r2(parseFloat(e.amount) || 0);
+    if (a <= 0) return;
+    (byAmt[a] = byAmt[a] || []).push(e);
+  });
+  var out = [];
+  Object.keys(byAmt).forEach(function (k) {
+    var L = byAmt[k];
+    if (L.length < 2) return;
+    var par = L.map(function (_, i) {
+      return i;
+    });
+    var f = function f(i) {
+      while (par[i] !== i) {
+        par[i] = par[par[i]];
+        i = par[i];
+      }
+      return i;
+    };
+    for (var i = 0; i < L.length; i++) for (var j = i + 1; j < L.length; j++) if (Math.abs(dn(L[i].date) - dn(L[j].date)) <= 2) par[f(i)] = f(j);
+    var cl = {};
+    L.forEach(function (e, i) {
+      var r = f(i);
+      (cl[r] = cl[r] || []).push(e);
+    });
+    Object.keys(cl).forEach(function (r) {
+      var g = cl[r];
+      if (g.length < 2) return;
+      var ids = g.map(function (e) {
+        return e.id;
+      });
+      var key = ids.map(String).sort().join("|");
+      if (ok.indexOf(key) >= 0) return;
+      var same = g.every(function (e) {
+        return e.date === g[0].date && nv(e.vendor) === nv(g[0].vendor);
+      });
+      out.push({
+        key: key,
+        ids: ids,
+        tier: same ? "same" : "near",
+        date: g.map(function (e) {
+          return e.date;
+        }).sort().pop()
+      });
+    });
+  });
+  return out.sort(function (a, b) {
+    return (a.tier === b.tier ? 0 : a.tier === "same" ? -1 : 1) || b.date.localeCompare(a.date);
+  });
+}
+function DupGroups(_ref) {
+  var groups = _ref.groups,
+    exps = _ref.exps,
+    onOpen = _ref.onOpen,
+    onKeep = _ref.onKeep,
+    onOk = _ref.onOk;
+  if (!groups.length) return React.createElement(Empty, {
+    icon: "receipt",
+    title: "No duplicates found",
+    sub: "No two expenses share an amount on the same or nearby days."
+  });
+  var by = {};
+  exps.forEach(function (e) {
+    by[e.id] = e;
+  });
+  return React.createElement("div", {
+    style: {
+      display: "grid",
+      gap: 12
+    }
+  }, React.createElement("div", {
+    style: {
+      fontSize: 13,
+      color: T.dim,
+      lineHeight: 1.5
+    }
+  }, "Each box holds expenses with the same amount on the same or nearby days. Tap ", React.createElement("b", null, "Keep this one"), " on the entry you want and the others are deleted. If they are really separate purchases, tap ", React.createElement("b", null, "Not duplicates"), "."), groups.map(function (g) {
+    var rows = g.ids.map(function (id) {
+      return by[id];
+    }).filter(Boolean);
+    return React.createElement(Card, {
+      key: g.key,
+      "data-dupgroup": true,
+      style: {
+        padding: 12
+      }
+    }, React.createElement("div", {
+      style: {
+        display: "flex",
+        justifyContent: "space-between",
+        gap: 8,
+        alignItems: "baseline",
+        marginBottom: 8
+      }
+    }, React.createElement("div", {
+      style: {
+        fontWeight: 700,
+        color: T.text,
+        fontVariantNumeric: "tabular-nums"
+      }
+    }, money(rows[0] && rows[0].amount), " \xB7 ", rows.length, " entries"), React.createElement("div", {
+      style: {
+        fontSize: 11,
+        fontWeight: 700,
+        color: g.tier === "same" ? T.amber : T.dim,
+        textAlign: "right"
+      }
+    }, g.tier === "same" ? "Same vendor and date" : "Same amount, nearby dates")), rows.map(function (e) {
+      return React.createElement("div", {
+        key: e.id,
+        "data-dupitem": true,
+        style: {
+          borderTop: "1px solid ".concat(T.line),
+          padding: "8px 0"
+        }
+      }, React.createElement("div", {
+        onClick: function onClick() {
+          return onOpen(e);
+        },
+        style: {
+          cursor: "pointer",
+          display: "flex",
+          gap: 10,
+          alignItems: "center"
+        }
+      }, e.receipt ? React.createElement("img", {
+        src: e.receipt,
+        alt: "",
+        style: {
+          width: 38,
+          height: 38,
+          borderRadius: 6,
+          objectFit: "cover",
+          border: "1px solid ".concat(T.line),
+          flexShrink: 0
+        }
+      }) : React.createElement("div", {
+        style: {
+          width: 38,
+          height: 38,
+          borderRadius: 6,
+          border: "1px dashed ".concat(T.line2),
+          flexShrink: 0
+        }
+      }), React.createElement("div", {
+        style: {
+          minWidth: 0,
+          flex: 1
+        }
+      }, React.createElement("div", {
+        style: {
+          fontWeight: 700,
+          color: T.text,
+          fontSize: 14,
+          overflow: "hidden",
+          textOverflow: "ellipsis",
+          whiteSpace: "nowrap"
+        }
+      }, e.vendor || e.category), React.createElement("div", {
+        style: {
+          fontSize: 12,
+          color: T.dim
+        }
+      }, fmtDate(e.date), " \xB7 ", e.sub ? expMain(e) + " › " + e.sub : expMain(e), e.account ? " · " + e.account : "", e.receipt ? " · Has receipt" : " · No receipt", e.imported ? " · " + (e.imported === "freshbooks" ? "From FreshBooks" : e.imported === "bank" ? "From bank statement" : "From photo") : ""))), React.createElement("div", {
+        style: {
+          display: "flex",
+          gap: 8,
+          marginTop: 6
+        }
+      }, React.createElement(Btn, {
+        "data-dupkeep": true,
+        onClick: function onClick() {
+          return onKeep(g, e.id);
+        },
+        style: {
+          flex: 1
+        }
+      }, "Keep this one"), React.createElement(Btn, {
+        onClick: function onClick() {
+          return onOpen(e);
+        },
+        style: {
+          flex: 1
+        }
+      }, "Open")));
+    }), React.createElement(Btn, {
+      "data-dupok": true,
+      onClick: function onClick() {
+        return onOk(g);
+      },
+      style: {
+        width: "100%",
+        marginTop: 6
+      }
+    }, "Not duplicates"));
+  }));
+}
+var _excluded = ["isNew"];
+
+
+
+
+
+
+
+
+
+
+
 function Expenses(_ref) {
   var data = _ref.data,
     save = _ref.save,
@@ -8206,8 +8423,16 @@ function Expenses(_ref) {
     setQ = _useState14[1];
   var _useState15 = useState(false),
     _useState16 = _slicedToArray(_useState15, 2),
-    subOpen = _useState16[0],
-    setSubOpen = _useState16[1];
+    dup = _useState16[0],
+    setDup = _useState16[1];
+  var _useState17 = useState(null),
+    _useState18 = _slicedToArray(_useState17, 2),
+    keep = _useState18[0],
+    setKeep = _useState18[1];
+  var _useState19 = useState(false),
+    _useState20 = _slicedToArray(_useState19, 2),
+    subOpen = _useState20[0],
+    setSubOpen = _useState20[1];
   var accts = data.settings.payAccounts || PAY_ACCTS;
   var anyAcc = data.expenses.some(function (e) {
     return e.account;
@@ -8234,9 +8459,35 @@ function Expenses(_ref) {
   var hst = r2(list.reduce(function (s, e) {
     return s + (parseFloat(e.hst) || 0);
   }, 0));
+  var groups = expDupes(data.expenses, data.settings.dupOk || []);
+  var doKeep = function doKeep() {
+    var g = keep.g,
+      k = data.expenses.find(function (x) {
+        return x.id === keep.id;
+      });
+    var others = data.expenses.filter(function (x) {
+      return g.ids.indexOf(x.id) >= 0 && x.id !== keep.id;
+    });
+    var m = Object.assign({}, k);
+    others.forEach(function (o) {
+      ["receipt", "account", "main", "sub", "notes"].forEach(function (f) {
+        if (!m[f] && o[f]) m[f] = o[f];
+      });
+    });
+    var drop = {};
+    others.forEach(function (o) {
+      drop[o.id] = 1;
+    });
+    save("expenses", data.expenses.filter(function (x) {
+      return !drop[x.id];
+    }).map(function (x) {
+      return x.id === m.id ? m : x;
+    }));
+    setKeep(null);
+  };
   return React.createElement("div", null, React.createElement(H, {
     title: "Expenses",
-    sub: "".concat(money(total), " \xB7 HST paid ").concat(money(hst)),
+    sub: dup ? groups.length + " set" + (groups.length === 1 ? "" : "s") + " of possible duplicates" : "".concat(money(total), " \xB7 HST paid ").concat(money(hst)),
     right: ro ? null : React.createElement("div", {
       style: {
         display: "flex",
@@ -8305,16 +8556,49 @@ function Expenses(_ref) {
       fontSize: 20,
       cursor: "pointer"
     }
-  }, "\xD7")), q.trim() && React.createElement("div", {
+  }, "\xD7")), React.createElement("div", {
+    style: {
+      marginBottom: 12
+    }
+  }, React.createElement("button", {
+    type: "button",
+    "data-dupbtn": true,
+    onClick: function onClick() {
+      return setDup(function (d) {
+        return !d;
+      });
+    },
+    style: {
+      background: dup ? "rgba(251,191,36,0.14)" : "transparent",
+      border: "1px solid ".concat(dup ? T.amber : T.line2),
+      color: dup ? T.amber : T.mid,
+      borderRadius: 999,
+      padding: "8px 16px",
+      fontSize: 13,
+      fontWeight: 700,
+      cursor: "pointer",
+      fontFamily: "inherit"
+    }
+  }, dup ? "✕ Close duplicates" : "View duplicate expenses (" + groups.length + ")")), !dup && q.trim() && React.createElement("div", {
     style: {
       fontSize: 12,
       color: T.dim,
       margin: "-4px 0 10px"
     }
-  }, "Searching all dates \xB7 ", list.length, " match", list.length === 1 ? "" : "es"), React.createElement(Chips, {
-    wrap: true,
+  }, "Searching all dates \xB7 ", list.length, " match", list.length === 1 ? "" : "es"), !dup && React.createElement("div", {
+    style: {
+      display: "grid",
+      gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))",
+      gap: 10,
+      marginBottom: 4
+    }
+  }, React.createElement(Select, {
+    label: "Period",
+    "data-filper": true,
     value: per,
-    onChange: setPer,
+    onChange: function onChange(ev) {
+      return setPer(ev.target.value);
+    },
     options: [{
       v: "month",
       l: "This month"
@@ -8331,43 +8615,60 @@ function Expenses(_ref) {
       v: "all",
       l: "All"
     }]
-  }), React.createElement("div", {
-    style: {
-      fontSize: 11,
-      fontWeight: 700,
-      color: T.dim,
-      letterSpacing: "0.06em",
-      margin: "0 0 4px"
-    }
-  }, "TYPE"), React.createElement(Chips, {
-    wrap: true,
+  }), React.createElement(Select, {
+    label: "Type",
+    "data-filtype": true,
     value: mn,
-    onChange: function onChange(v) {
-      setMn(v);
+    onChange: function onChange(ev) {
+      setMn(ev.target.value);
       setSn("All");
     },
-    options: ["All"].concat(mainsUsed)
-  }), mn !== "All" && subsUsed.length > 0 && React.createElement(Chips, {
-    wrap: true,
+    options: [{
+      v: "All",
+      l: "All types"
+    }].concat(mainsUsed)
+  }), mn !== "All" && subsUsed.length > 0 && React.createElement(Select, {
+    label: "Sub-category",
+    "data-filsub": true,
     value: sn,
-    onChange: setSn,
-    options: ["All"].concat(subsUsed)
-  }), anyAcc && React.createElement(React.Fragment, null, React.createElement("div", {
-    style: {
-      fontSize: 11,
-      fontWeight: 700,
-      color: T.dim,
-      letterSpacing: "0.06em",
-      margin: "0 0 4px"
-    }
-  }, "PAID FROM"), React.createElement(Chips, {
-    wrap: true,
+    onChange: function onChange(ev) {
+      return setSn(ev.target.value);
+    },
+    options: [{
+      v: "All",
+      l: "All sub-categories"
+    }].concat(subsUsed)
+  }), anyAcc && React.createElement(Select, {
+    label: "Paid from",
+    "data-filacc": true,
     value: acc,
-    onChange: setAcc,
-    options: ["All"].concat(accts.map(function (a) {
+    onChange: function onChange(ev) {
+      return setAcc(ev.target.value);
+    },
+    options: [{
+      v: "All",
+      l: "All accounts"
+    }].concat(accts.map(function (a) {
       return a.name;
     }))
-  })), list.length === 0 ? React.createElement(Empty, {
+  })), dup ? React.createElement(DupGroups, {
+    groups: groups,
+    exps: data.expenses,
+    onOpen: function onOpen(x) {
+      return setEdit(x);
+    },
+    onKeep: function onKeep(g, id) {
+      return setKeep({
+        g: g,
+        id: id
+      });
+    },
+    onOk: function onOk(g) {
+      return save("settings", Object.assign({}, data.settings, {
+        dupOk: (data.settings.dupOk || []).concat([g.key])
+      }));
+    }
+  }) : list.length === 0 ? React.createElement(Empty, {
     icon: "receipt",
     title: "No expenses",
     sub: "Log fuel, supplies and other costs with a receipt photo."
@@ -8483,6 +8784,13 @@ function Expenses(_ref) {
       setEdit(null);
     },
     defaultRate: data.settings.taxRate
+  }), keep && React.createElement(Confirm, {
+    msg: "Keep this one and delete the other " + (keep.g.ids.length - 1) + "? Any receipt, account or note that only the others have is copied onto it first.",
+    label: "Keep this one",
+    onNo: function onNo() {
+      return setKeep(null);
+    },
+    onYes: doKeep
   }), del && React.createElement(Confirm, {
     msg: "Delete this expense?",
     onNo: function onNo() {
@@ -12273,6 +12581,18 @@ function ownKeys(e, r) { var t = Object.keys(e); if (Object.getOwnPropertySymbol
 
 
 
+function ownKeys(e, r) { var t = Object.keys(e); if (Object.getOwnPropertySymbols) { var o = Object.getOwnPropertySymbols(e); r && (o = o.filter(function (r) { return Object.getOwnPropertyDescriptor(e, r).enumerable; })), t.push.apply(t, o); } return t; }
+
+
+
+
+
+
+
+
+
+
+
 function Settings(_ref) {
   var data = _ref.data,
     save = _ref.save,
@@ -12504,7 +12824,7 @@ function Settings(_ref) {
         setMsg("The accountant PIN must be different from your owner PIN.");
         return;
       }
-      save("settings", _objectSpread(_objectSpread(_objectSpread({}, f), ["bankSkip", "bankSkipPat", "payAccounts", "hiddenSubs", "customSubs"].reduce(function (o, k) {
+      save("settings", _objectSpread(_objectSpread(_objectSpread({}, f), ["bankSkip", "bankSkipPat", "payAccounts", "hiddenSubs", "customSubs", "dupOk"].reduce(function (o, k) {
         if (data.settings[k] !== undefined) o[k] = data.settings[k];
         return o;
       }, {})), {}, {
