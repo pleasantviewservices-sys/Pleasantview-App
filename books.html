@@ -9760,9 +9760,13 @@ function fbBuild(files, data, opt) {
       _cTax = fbCol(_R3, ["tax 1 amount", "tax amount", "tax1 amount", "taxes", "tax total", "hst", "tax"], ["rate", "name", "percent"]);
     var _cNo = fbCol(_R3, ["notes", "note", "description"]),
       _cMe = fbCol(_R3, ["payment type", "paid with", "payment method", "method"]);
-    var seen = new Set((data.expenses || []).map(function (e) {
-      return [e.date, fbNorm(e.vendor), r2(parseFloat(e.amount) || 0)].join("|");
-    }));
+    var seen = {};
+    (data.expenses || []).filter(function (e) {
+      return !(opt && opt.replaceExp && e.imported === "freshbooks");
+    }).forEach(function (e) {
+      var k0 = [e.date, fbNorm(e.vendor), r2(parseFloat(e.amount) || 0)].join("|");
+      seen[k0] = (seen[k0] || 0) + 1;
+    });
     if (_R3.length && (!_cDt2 || !_cAmt)) out.notes.push("Expenses file: could not find the date or amount columns.");else _R3.forEach(function (r) {
       var date = fbDate(fbGet(r, _cDt2)),
         a = fbNum(fbGet(r, _cAmt));
@@ -9771,11 +9775,11 @@ function fbBuild(files, data, opt) {
       var total = opt && opt.expIncludesTax ? Math.abs(a) : r2(Math.abs(a) + tx);
       var vendor = fbGet(r, cV) || fbGet(r, cCat) || "Expense";
       var key = [date, fbNorm(vendor), total].join("|");
-      if (seen.has(key)) {
+      if (seen[key] > 0) {
+        seen[key]--;
         out.counts.expSkip++;
         return;
       }
-      seen.add(key);
       out.expenses.push({
         id: uid() + Math.random(),
         date: date,
@@ -9809,6 +9813,16 @@ function ownKeys(e, r) { var t = Object.keys(e); if (Object.getOwnPropertySymbol
 
 
 
+function ownKeys(e, r) { var t = Object.keys(e); if (Object.getOwnPropertySymbols) { var o = Object.getOwnPropertySymbols(e); r && (o = o.filter(function (r) { return Object.getOwnPropertyDescriptor(e, r).enumerable; })), t.push.apply(t, o); } return t; }
+
+
+
+
+
+
+
+
+
 function FreshBooksImport(_ref) {
   var data = _ref.data,
     save = _ref.save,
@@ -9821,22 +9835,26 @@ function FreshBooksImport(_ref) {
     _useState4 = _slicedToArray(_useState3, 2),
     names = _useState4[0],
     setNames = _useState4[1],
-    _useState5 = useState(false),
+    _useState5 = useState(true),
     _useState6 = _slicedToArray(_useState5, 2),
     inc = _useState6[0],
     setInc = _useState6[1],
-    _useState7 = useState(null),
+    _useState7 = useState(true),
     _useState8 = _slicedToArray(_useState7, 2),
-    res = _useState8[0],
-    setRes = _useState8[1],
-    _useState9 = useState(false),
+    rep = _useState8[0],
+    setRep = _useState8[1],
+    _useState9 = useState(null),
     _useState0 = _slicedToArray(_useState9, 2),
-    busy = _useState0[0],
-    setBusy = _useState0[1],
-    _useState1 = useState(""),
+    res = _useState0[0],
+    setRes = _useState0[1],
+    _useState1 = useState(false),
     _useState10 = _slicedToArray(_useState1, 2),
-    msg = _useState10[0],
-    setMsg = _useState10[1];
+    busy = _useState10[0],
+    setBusy = _useState10[1],
+    _useState11 = useState(""),
+    _useState12 = _slicedToArray(_useState11, 2),
+    msg = _useState12[0],
+    setMsg = _useState12[1];
   var slots = [["clients", "Clients", "Clients list export"], ["invoices", "Invoices", "Invoice Details report"], ["payments", "Payments", "Payments Collected report"], ["expenses", "Expenses", "Expense report"]];
   var pick = function pick(k, file) {
     if (!file) return;
@@ -9855,7 +9873,8 @@ function FreshBooksImport(_ref) {
   var preview = function preview() {
     try {
       setRes(fbBuild(files, data, {
-        expIncludesTax: inc
+        expIncludesTax: inc,
+        replaceExp: rep && !!files.expenses
       }));
       setMsg("");
     } catch (e) {
@@ -9864,7 +9883,7 @@ function FreshBooksImport(_ref) {
   };
   var run = function () {
     var _run = _asyncToGenerator(_regenerator().m(function _callee() {
-      var r, s, _t;
+      var r, s, dropOld, keepExp, _t;
       return _regenerator().w(function (_context) {
         while (1) switch (_context.p = _context.n) {
           case 0:
@@ -9891,7 +9910,11 @@ function FreshBooksImport(_ref) {
               });
               if (s !== data.settings) save("settings", s);
             }
-            if (r.expenses.length) save("expenses", [].concat(_toConsumableArray(data.expenses), _toConsumableArray(r.expenses)));
+            dropOld = rep && !!files.expenses;
+            keepExp = dropOld ? data.expenses.filter(function (e) {
+              return e.imported !== "freshbooks";
+            }) : data.expenses;
+            if (r.expenses.length || keepExp.length !== data.expenses.length) save("expenses", [].concat(_toConsumableArray(keepExp), _toConsumableArray(r.expenses)));
             setBusy(false);
             setMsg("Imported. You can find everything under Customers, Invoices and Expenses.");
             setRes(_objectSpread(_objectSpread({}, r), {}, {
@@ -9909,6 +9932,9 @@ function FreshBooksImport(_ref) {
   }();
   var c = res && res.counts;
   var any = Object.keys(files).length > 0;
+  var oldFb = (data.expenses || []).filter(function (e) {
+    return e.imported === "freshbooks";
+  }).length;
   var total = res ? res.customers.length + res.invoices.length + res.expenses.length : 0;
   return React.createElement(Sheet, {
     title: "Import from FreshBooks",
@@ -10014,7 +10040,23 @@ function FreshBooksImport(_ref) {
     onChange: function onChange(e) {
       return setInc(e.target.checked);
     }
-  }), " The expense amounts in my file already include HST"), msg && React.createElement("div", {
+  }), " The expense amounts in my file already include HST"), files.expenses && oldFb > 0 && React.createElement("label", {
+    style: {
+      display: "flex",
+      gap: 10,
+      alignItems: "center",
+      fontSize: 13,
+      color: T.mid,
+      margin: "0 0 12px"
+    }
+  }, React.createElement("input", {
+    "data-fbreplace": true,
+    type: "checkbox",
+    checked: rep,
+    onChange: function onChange(e) {
+      return setRep(e.target.checked);
+    }
+  }), " Replace the ", oldFb, " expenses from my earlier FreshBooks import (expenses you added by hand are kept)"), msg && React.createElement("div", {
     style: {
       color: T.red,
       fontSize: 13,
@@ -10050,7 +10092,7 @@ function FreshBooksImport(_ref) {
       fontSize: 14,
       color: T.text
     }
-  }, React.createElement("div", null, "Customers: ", React.createElement("b", null, c.cust), " new", c.newFromInv ? " (" + c.newFromInv + " created from invoices)" : "", c.custSkip ? ", " + c.custSkip + " already in Books" : ""), React.createElement("div", null, "Invoices: ", React.createElement("b", null, c.inv), " new", c.invSkip ? ", " + c.invSkip + " already in Books" : "", c.invVoid ? ", " + c.invVoid + " voided (left out)" : ""), React.createElement("div", null, "Payments: ", React.createElement("b", null, c.pay), " recorded", c.paySkip ? ", " + c.paySkip + " for invoices not in this import (left out)" : ""), React.createElement("div", null, "Expenses: ", React.createElement("b", null, c.exp), " new", c.expSkip ? ", " + c.expSkip + " already in Books" : "")), c.paidNoPay > 0 && React.createElement("div", {
+  }, React.createElement("div", null, "Customers: ", React.createElement("b", null, c.cust), " new", c.newFromInv ? " (" + c.newFromInv + " created from invoices)" : "", c.custSkip ? ", " + c.custSkip + " already in Books" : ""), React.createElement("div", null, "Invoices: ", React.createElement("b", null, c.inv), " new", c.invSkip ? ", " + c.invSkip + " already in Books" : "", c.invVoid ? ", " + c.invVoid + " voided (left out)" : ""), React.createElement("div", null, "Payments: ", React.createElement("b", null, c.pay), " recorded", c.paySkip ? ", " + c.paySkip + " for invoices not in this import (left out)" : ""), React.createElement("div", null, "Expenses: ", React.createElement("b", null, c.exp), " new", rep && files.expenses && oldFb > 0 && !res.done ? " (replacing " + oldFb + " from the earlier import)" : "", c.expSkip ? ", " + c.expSkip + " already in Books" : "")), c.paidNoPay > 0 && React.createElement("div", {
     style: {
       marginTop: 10,
       fontSize: 12.5,
