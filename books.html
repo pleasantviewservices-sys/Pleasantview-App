@@ -1640,6 +1640,28 @@ var TERMS = {
   "Net 30": 30
 };
 var PAY_METHODS = ["Interac e-Transfer", "Cheque", "Cash", "Credit card", "Bank transfer", "Other"];
+var PAY_UNSET = "Personal (card not recorded)";
+var PAY_ACCTS = [{
+  name: "Scotia Visa",
+  kind: "business",
+  card: true
+}, {
+  name: "Business debit",
+  kind: "business",
+  card: false
+}, {
+  name: "Capital One",
+  kind: "personal",
+  card: true
+}, {
+  name: "Personal line of credit",
+  kind: "personal",
+  card: true
+}, {
+  name: PAY_UNSET,
+  kind: "personal",
+  card: false
+}];
 var EXP_CATS = ["Fuel", "Vehicle & repairs", "Vehicle lease", "Vehicle financing (interest)", "Vehicle insurance", "Equipment & tools", "Materials & supplies", "Subcontractors", "Wages", "Insurance", "Yard / storage rental", "Clothing & uniforms", "Advertising", "Office & software", "Phone & internet", "Meals", "Licences & fees", "Other"];
 var NO_HST_CATS = ["Vehicle financing (interest)", "Vehicle insurance", "Insurance", "Wages"]; // no HST charged on these
 var CAT_HINTS = {
@@ -7770,6 +7792,18 @@ var _excluded = ["isNew"];
 
 
 
+var _excluded = ["isNew"];
+
+
+
+
+
+
+
+
+
+
+
 function Expenses(_ref) {
   var data = _ref.data,
     save = _ref.save,
@@ -7794,9 +7828,17 @@ function Expenses(_ref) {
     _useState0 = _slicedToArray(_useState9, 2),
     rcOpen = _useState0[0],
     setRcOpen = _useState0[1];
+  var _useState1 = useState("All"),
+    _useState10 = _slicedToArray(_useState1, 2),
+    acc = _useState10[0],
+    setAcc = _useState10[1];
+  var accts = data.settings.payAccounts || PAY_ACCTS;
+  var anyAcc = data.expenses.some(function (e) {
+    return e.account;
+  });
   var range = periodRange(per);
   var list = data.expenses.filter(function (e) {
-    return (cat === "All" || e.category === cat) && (per === "all" || inRange(e.date, range));
+    return (cat === "All" || e.category === cat) && (acc === "All" || (e.account || "") === acc) && (per === "all" || inRange(e.date, range));
   }).sort(function (a, b) {
     return (b.date || "").localeCompare(a.date || "") || b.id - a.id;
   });
@@ -7866,6 +7908,12 @@ function Expenses(_ref) {
     value: cat,
     onChange: setCat,
     options: ["All"].concat(_toConsumableArray(EXP_CATS))
+  }), anyAcc && React.createElement(Chips, {
+    value: acc,
+    onChange: setAcc,
+    options: ["All"].concat(accts.map(function (a) {
+      return a.name;
+    }))
   }), list.length === 0 ? React.createElement(Empty, {
     icon: "receipt",
     title: "No expenses",
@@ -7940,7 +7988,7 @@ function Expenses(_ref) {
         fontSize: 12,
         color: T.dim
       }
-    }, e.category, " \xB7 ", fmtDate(e.date), e.bill ? (parseFloat(e.amount) || 0) - (e.payments || []).reduce(function (t, p) {
+    }, e.category, " \xB7 ", fmtDate(e.date), e.account ? " · " + e.account : "", e.bill ? (parseFloat(e.amount) || 0) - (e.payments || []).reduce(function (t, p) {
       return t + (parseFloat(p.amount) || 0);
     }, 0) > 0.005 ? " · Unpaid bill" : " · Bill paid" : ""))), React.createElement("div", {
       style: {
@@ -7951,6 +7999,7 @@ function Expenses(_ref) {
       }
     }, money(e.amount)));
   })), edit && React.createElement(ExpenseEditor, {
+    accts: accts,
     showBill: !!data.settings.showAccounting,
     e: edit,
     onClose: function onClose() {
@@ -7988,25 +8037,36 @@ function Expenses(_ref) {
     }
   }));
 }
-function ExpenseEditor(_ref35) {
-  var e = _ref35.e,
-    onSave = _ref35.onSave,
-    onClose = _ref35.onClose,
-    onDelete = _ref35.onDelete,
-    defaultRate = _ref35.defaultRate,
-    showBill = _ref35.showBill;
-  var _useState81 = useState(e),
-    _useState82 = _slicedToArray(_useState81, 2),
-    f = _useState82[0],
-    setF = _useState82[1];
-  var _useState83 = useState(false),
-    _useState84 = _slicedToArray(_useState83, 2),
-    busy = _useState84[0],
-    setBusy = _useState84[1];
-  var _useState85 = useState(!!e.hst),
-    _useState86 = _slicedToArray(_useState85, 2),
-    hstTouched = _useState86[0],
-    setHstTouched = _useState86[1];
+function ownKeys(e, r) { var t = Object.keys(e); if (Object.getOwnPropertySymbols) { var o = Object.getOwnPropertySymbols(e); r && (o = o.filter(function (r) { return Object.getOwnPropertyDescriptor(e, r).enumerable; })), t.push.apply(t, o); } return t; }
+
+
+
+
+
+
+
+
+
+function ExpenseEditor(_ref) {
+  var e = _ref.e,
+    onSave = _ref.onSave,
+    onClose = _ref.onClose,
+    onDelete = _ref.onDelete,
+    defaultRate = _ref.defaultRate,
+    showBill = _ref.showBill,
+    accts = _ref.accts;
+  var _useState = useState(e),
+    _useState2 = _slicedToArray(_useState, 2),
+    f = _useState2[0],
+    setF = _useState2[1];
+  var _useState3 = useState(false),
+    _useState4 = _slicedToArray(_useState3, 2),
+    busy = _useState4[0],
+    setBusy = _useState4[1];
+  var _useState5 = useState(!!e.hst),
+    _useState6 = _slicedToArray(_useState5, 2),
+    hstTouched = _useState6[0],
+    setHstTouched = _useState6[1];
   var set = function set(k, v) {
     return setF(function (p) {
       return _objectSpread(_objectSpread({}, p), {}, _defineProperty({}, k, v));
@@ -8034,95 +8094,95 @@ function ExpenseEditor(_ref35) {
       });
     });
   };
-  var _useState87 = useState(null),
-    _useState88 = _slicedToArray(_useState87, 2),
-    pics = _useState88[0],
-    setPics = _useState88[1]; // { orig, crop } for the last photo taken
-  var _useState89 = useState(true),
-    _useState90 = _slicedToArray(_useState89, 2),
-    useCrop = _useState90[0],
-    setUseCrop = _useState90[1];
-  var store = /*#__PURE__*/function () {
-    var _store = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee7(data) {
+  var _useState7 = useState(null),
+    _useState8 = _slicedToArray(_useState7, 2),
+    pics = _useState8[0],
+    setPics = _useState8[1];
+  var _useState9 = useState(true),
+    _useState0 = _slicedToArray(_useState9, 2),
+    useCrop = _useState0[0],
+    setUseCrop = _useState0[1];
+  var store = function () {
+    var _store = _asyncToGenerator(_regenerator().m(function _callee(data) {
       var url;
-      return _regenerator().w(function (_context7) {
-        while (1) switch (_context7.n) {
+      return _regenerator().w(function (_context) {
+        while (1) switch (_context.n) {
           case 0:
-            _context7.n = 1;
+            _context.n = 1;
             return uploadReceipt(data, "receipt-".concat(Date.now(), "-").concat(Math.random().toString(36).slice(2), ".jpg"));
           case 1:
-            url = _context7.v;
+            url = _context.v;
             set("receipt", url || data);
           case 2:
-            return _context7.a(2);
+            return _context.a(2);
         }
-      }, _callee7);
+      }, _callee);
     }));
-    function store(_x18) {
+    function store(_x) {
       return _store.apply(this, arguments);
     }
     return store;
   }();
-  var pick = /*#__PURE__*/function () {
-    var _pick = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee8(file) {
+  var pick = function () {
+    var _pick = _asyncToGenerator(_regenerator().m(function _callee2(file) {
       var p;
-      return _regenerator().w(function (_context8) {
-        while (1) switch (_context8.n) {
+      return _regenerator().w(function (_context2) {
+        while (1) switch (_context2.n) {
           case 0:
             if (file) {
-              _context8.n = 1;
+              _context2.n = 1;
               break;
             }
-            return _context8.a(2);
+            return _context2.a(2);
           case 1:
             setBusy(true);
-            _context8.n = 2;
+            _context2.n = 2;
             return prepareReceipt(file);
           case 2:
-            p = _context8.v;
+            p = _context2.v;
             if (!p) {
-              _context8.n = 3;
+              _context2.n = 3;
               break;
             }
             setPics(p);
             setUseCrop(!!p.crop);
-            _context8.n = 3;
+            _context2.n = 3;
             return store(p.crop || p.orig);
           case 3:
             setBusy(false);
           case 4:
-            return _context8.a(2);
+            return _context2.a(2);
         }
-      }, _callee8);
+      }, _callee2);
     }));
-    function pick(_x19) {
+    function pick(_x2) {
       return _pick.apply(this, arguments);
     }
     return pick;
   }();
-  var toggleCrop = /*#__PURE__*/function () {
-    var _toggleCrop = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee9() {
+  var toggleCrop = function () {
+    var _toggleCrop = _asyncToGenerator(_regenerator().m(function _callee3() {
       var n;
-      return _regenerator().w(function (_context9) {
-        while (1) switch (_context9.n) {
+      return _regenerator().w(function (_context3) {
+        while (1) switch (_context3.n) {
           case 0:
             if (!(!pics || !pics.crop)) {
-              _context9.n = 1;
+              _context3.n = 1;
               break;
             }
-            return _context9.a(2);
+            return _context3.a(2);
           case 1:
             n = !useCrop;
             setBusy(true);
             setUseCrop(n);
-            _context9.n = 2;
+            _context3.n = 2;
             return store(n ? pics.crop : pics.orig);
           case 2:
             setBusy(false);
           case 3:
-            return _context9.a(2);
+            return _context3.a(2);
         }
-      }, _callee9);
+      }, _callee3);
     }));
     function toggleCrop() {
       return _toggleCrop.apply(this, arguments);
@@ -8130,15 +8190,15 @@ function ExpenseEditor(_ref35) {
     return toggleCrop;
   }();
   var ok = (parseFloat(f.amount) || 0) > 0;
-  return /*#__PURE__*/React.createElement(Sheet, {
+  return React.createElement(Sheet, {
     title: e.isNew ? "New expense" : "Expense",
     onClose: onClose,
-    footer: /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement(Btn, {
+    footer: React.createElement(React.Fragment, null, React.createElement(Btn, {
       onClick: onClose,
       style: {
         flex: 1
       }
-    }, "Cancel"), /*#__PURE__*/React.createElement(Btn, {
+    }, "Cancel"), React.createElement(Btn, {
       kind: "primary",
       disabled: !ok || busy,
       style: {
@@ -8149,34 +8209,34 @@ function ExpenseEditor(_ref35) {
         return onSave(f);
       }
     }, "Save"))
-  }, /*#__PURE__*/React.createElement(TextIn, {
+  }, React.createElement(TextIn, {
     label: "Vendor",
     value: f.vendor,
     onChange: function onChange(ev) {
       return set("vendor", ev.target.value);
     },
     placeholder: "e.g. Canadian Tire"
-  }), /*#__PURE__*/React.createElement("div", {
+  }), React.createElement("div", {
     style: {
       display: "grid",
       gridTemplateColumns: "minmax(0,1fr) minmax(0,1fr)",
       gap: 10
     }
-  }, /*#__PURE__*/React.createElement(TextIn, {
+  }, React.createElement(TextIn, {
     label: "Date",
     type: "date",
     value: f.date,
     onChange: function onChange(ev) {
       return set("date", ev.target.value);
     }
-  }), /*#__PURE__*/React.createElement(Select, {
+  }), React.createElement(Select, {
     label: "Category",
     value: f.category,
     onChange: function onChange(ev) {
       return setCategory(ev.target.value);
     },
     options: EXP_CATS
-  }), /*#__PURE__*/React.createElement(TextIn, {
+  }), React.createElement(TextIn, {
     label: f.bill ? "Bill total ($)" : "Total paid ($)",
     type: "number",
     inputMode: "decimal",
@@ -8185,7 +8245,7 @@ function ExpenseEditor(_ref35) {
       return setAmount(ev.target.value);
     },
     placeholder: "0.00"
-  }), /*#__PURE__*/React.createElement(TextIn, {
+  }), React.createElement(TextIn, {
     label: "HST included ($)",
     type: "number",
     inputMode: "decimal",
@@ -8196,7 +8256,7 @@ function ExpenseEditor(_ref35) {
     },
     placeholder: "0.00",
     hint: "Auto-filled from the total. Edit if the receipt shows a different amount."
-  })), CAT_HINTS[f.category] && /*#__PURE__*/React.createElement("div", {
+  })), CAT_HINTS[f.category] && React.createElement("div", {
     style: {
       background: "rgba(251,191,36,0.07)",
       border: "1px solid rgba(251,191,36,0.25)",
@@ -8207,7 +8267,7 @@ function ExpenseEditor(_ref35) {
       lineHeight: 1.5,
       margin: "-4px 0 14px"
     }
-  }, CAT_HINTS[f.category]), (showBill || f.bill) && /*#__PURE__*/React.createElement("label", {
+  }, CAT_HINTS[f.category]), (showBill || f.bill) && React.createElement("label", {
     style: {
       display: "flex",
       gap: 10,
@@ -8217,7 +8277,7 @@ function ExpenseEditor(_ref35) {
       margin: "0 0 12px",
       lineHeight: 1.4
     }
-  }, /*#__PURE__*/React.createElement("input", {
+  }, React.createElement("input", {
     type: "checkbox",
     checked: !!f.bill,
     onChange: function onChange(ev) {
@@ -8234,45 +8294,60 @@ function ExpenseEditor(_ref35) {
     style: {
       marginTop: 3
     }
-  }), " Unpaid bill from a supplier (I will pay it later)"), f.bill ? /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement(TextIn, {
+  }), " Unpaid bill from a supplier (I will pay it later)"), f.bill ? React.createElement(React.Fragment, null, React.createElement(TextIn, {
     label: "Due date",
     type: "date",
     value: f.dueDate || "",
     onChange: function onChange(ev) {
       return set("dueDate", ev.target.value);
     }
-  }), (f.payments || []).length > 0 && /*#__PURE__*/React.createElement("div", {
+  }), (f.payments || []).length > 0 && React.createElement("div", {
     style: {
       fontSize: 12,
       color: T.dim,
       margin: "-6px 0 12px"
     }
-  }, f.payments.length, " payment", f.payments.length === 1 ? "" : "s", " recorded. Manage them in Accounts, then Accounts payable."), e.isNew && /*#__PURE__*/React.createElement("div", {
+  }, f.payments.length, " payment", f.payments.length === 1 ? "" : "s", " recorded. Manage them in Accounts, then Accounts payable."), e.isNew && React.createElement("div", {
     style: {
       fontSize: 12,
       color: T.dim,
       margin: "-6px 0 12px"
     }
-  }, "Record the payment later from Accounts, then Accounts payable.")) : /*#__PURE__*/React.createElement(Select, {
+  }, "Record the payment later from Accounts, then Accounts payable.")) : React.createElement(Select, {
     label: "Paid with",
     value: f.method,
     onChange: function onChange(ev) {
       return set("method", ev.target.value);
     },
     options: ["Credit card", "Debit", "Cash", "Bank transfer", "Cheque", "Other"]
-  }), /*#__PURE__*/React.createElement(TextIn, {
+  }), !f.bill && React.createElement(Select, {
+    label: "Paid from",
+    value: f.account || "",
+    onChange: function onChange(ev) {
+      return set("account", ev.target.value);
+    },
+    options: [{
+      v: "",
+      l: "Not set"
+    }].concat((accts || PAY_ACCTS).map(function (a) {
+      return {
+        v: a.name,
+        l: a.name + (a.kind === "personal" ? " (personal / mixed)" : "")
+      };
+    }))
+  }), React.createElement(TextIn, {
     label: "Notes",
     value: f.notes || "",
     onChange: function onChange(ev) {
       return set("notes", ev.target.value);
     }
-  }), /*#__PURE__*/React.createElement(Field, {
+  }), React.createElement(Field, {
     label: "Receipt"
-  }, f.receipt ? /*#__PURE__*/React.createElement("div", {
+  }, f.receipt ? React.createElement("div", {
     style: {
       position: "relative"
     }
-  }, /*#__PURE__*/React.createElement("img", {
+  }, React.createElement("img", {
     src: f.receipt,
     alt: "Receipt",
     style: {
@@ -8283,20 +8358,20 @@ function ExpenseEditor(_ref35) {
       borderRadius: 8,
       border: "1px solid ".concat(T.line)
     }
-  }), /*#__PURE__*/React.createElement("div", {
+  }), React.createElement("div", {
     style: {
       display: "flex",
       gap: 8,
       marginTop: 8
     }
-  }, pics && /*#__PURE__*/React.createElement(Btn, {
+  }, pics && React.createElement(Btn, {
     onClick: toggleCrop,
     disabled: busy || !pics.crop,
     style: {
       flex: 1,
       opacity: pics.crop ? 1 : 0.5
     }
-  }, !pics.crop ? "No edges found" : useCrop ? "Auto-cropped · use full photo" : "Full photo · auto-crop"), /*#__PURE__*/React.createElement(Btn, {
+  }, !pics.crop ? "No edges found" : useCrop ? "Auto-cropped · use full photo" : "Full photo · auto-crop"), React.createElement(Btn, {
     kind: "danger",
     onClick: function onClick() {
       set("receipt", null);
@@ -8305,7 +8380,7 @@ function ExpenseEditor(_ref35) {
     style: {
       flex: 1
     }
-  }, "Remove"))) : /*#__PURE__*/React.createElement("label", {
+  }, "Remove"))) : React.createElement("label", {
     style: {
       display: "flex",
       alignItems: "center",
@@ -8318,9 +8393,9 @@ function ExpenseEditor(_ref35) {
       fontWeight: 700,
       cursor: "pointer"
     }
-  }, /*#__PURE__*/React.createElement(Ico, {
+  }, React.createElement(Ico, {
     n: "camera"
-  }), " ", busy ? "Uploading…" : "Take or choose a photo", /*#__PURE__*/React.createElement("input", {
+  }), " ", busy ? "Uploading…" : "Take or choose a photo", React.createElement("input", {
     type: "file",
     accept: "image/*",
     capture: "environment",
@@ -8330,13 +8405,13 @@ function ExpenseEditor(_ref35) {
     onChange: function onChange(ev) {
       return pick(ev.target.files[0]);
     }
-  }))), !e.isNew && /*#__PURE__*/React.createElement(Btn, {
+  }))), !e.isNew && React.createElement(Btn, {
     kind: "danger",
     onClick: onDelete,
     style: {
       width: "100%"
     }
-  }, /*#__PURE__*/React.createElement(Ico, {
+  }, React.createElement(Ico, {
     n: "trash",
     size: 16
   }), " Delete expense"));
@@ -9242,7 +9317,93 @@ function Reports(_ref) {
     onClose: function onClose() {
       return setVd(false);
     }
-  }), React.createElement(ReceiptsBackup, {
+  }), function () {
+    if (!exps.some(function (e) {
+      return e.account;
+    })) return null;
+    var g = {};
+    exps.forEach(function (e) {
+      var k = e.account || "Not set";
+      var o = g[k] = g[k] || {
+        n: 0,
+        t: 0
+      };
+      o.n++;
+      o.t += parseFloat(e.amount) || 0;
+    });
+    var keys = Object.keys(g).sort(function (a, b) {
+      return g[b].t - g[a].t;
+    });
+    var al = data.settings.payAccounts || PAY_ACCTS;
+    var kindOf = function kindOf(n) {
+      return (al.find(function (a) {
+        return a.name === n;
+      }) || {}).kind;
+    };
+    var pt = keys.filter(function (k) {
+      return kindOf(k) === "personal";
+    }).reduce(function (t, k) {
+      return t + g[k].t;
+    }, 0);
+    return React.createElement(Card, {
+      style: {
+        marginBottom: 16
+      },
+      "data-byacct": true
+    }, React.createElement("div", {
+      style: {
+        fontSize: 11,
+        fontWeight: 700,
+        color: T.dim,
+        textTransform: "uppercase",
+        letterSpacing: "0.06em",
+        marginBottom: 6
+      }
+    }, "Expenses by account"), keys.map(function (k) {
+      return React.createElement("div", {
+        key: k,
+        style: {
+          display: "flex",
+          justifyContent: "space-between",
+          gap: 10,
+          padding: "7px 0",
+          borderTop: "1px solid ".concat(T.line)
+        }
+      }, React.createElement("div", {
+        style: {
+          color: T.text,
+          fontSize: 14
+        }
+      }, k, kindOf(k) === "personal" ? React.createElement("span", {
+        style: {
+          color: T.faint,
+          fontSize: 12
+        }
+      }, " \xB7 personal / mixed") : "", React.createElement("div", {
+        style: {
+          fontSize: 12,
+          color: T.dim
+        }
+      }, g[k].n, " expense", g[k].n === 1 ? "" : "s")), React.createElement("div", {
+        style: {
+          fontWeight: 700,
+          color: T.text,
+          fontVariantNumeric: "tabular-nums"
+        }
+      }, money(g[k].t)));
+    }), pt > 0 && React.createElement("div", {
+      style: {
+        fontSize: 12,
+        color: T.mid,
+        paddingTop: 8,
+        borderTop: "1px solid ".concat(T.line)
+      }
+    }, "Business expenses paid from personal / mixed accounts in this period: ", React.createElement("b", {
+      style: {
+        color: T.text
+      }
+    }, money(pt))));
+  }(), React.createElement(ReceiptsBackup, {
     data: data
   }), React.createElement(Sec, {
     t: "Export (opens in Excel or Sheets)"
@@ -9471,11 +9632,20 @@ function fbTerms(issue, due) {
   });
   return best;
 }
+function fbAccount(src) {
+  var x = String(src || "").toLowerCase().trim();
+  if (!x) return "";
+  if (/visa|scene|scotia.*card/.test(x)) return "Scotia Visa";
+  if (x === "main" || x === "hst" || /business|operating|chequing|checking|debit/.test(x)) return "Business debit";
+  if (/capital ?one/.test(x)) return "Capital One";
+  return PAY_UNSET;
+}
 function fbBuild(files, data, opt) {
   var out = {
     customers: [],
     invoices: [],
     expenses: [],
+    patch: [],
     notes: [],
     counts: {
       cust: 0,
@@ -9758,14 +9928,15 @@ function fbBuild(files, data, opt) {
       cCat = fbCol(_R3, ["category", "expense category", "account"]);
     var _cAmt = fbCol(_R3, ["total", "amount", "expense amount", "total amount"], ["tax"]),
       _cTax = fbCol(_R3, ["tax 1 amount", "tax amount", "tax1 amount", "taxes", "tax total", "hst", "tax"], ["rate", "name", "percent"]);
-    var _cNo = fbCol(_R3, ["notes", "note", "description"]),
+    var cSrc = fbCol(_R3, ["source", "paid from", "payment source"]),
+      _cNo = fbCol(_R3, ["notes", "note", "description"]),
       _cMe = fbCol(_R3, ["payment type", "paid with", "payment method", "method"]);
     var seen = {};
     (data.expenses || []).filter(function (e) {
       return !(opt && opt.replaceExp && e.imported === "freshbooks");
     }).forEach(function (e) {
       var k0 = [e.date, fbNorm(e.vendor), r2(parseFloat(e.amount) || 0)].join("|");
-      seen[k0] = (seen[k0] || 0) + 1;
+      (seen[k0] = seen[k0] || []).push(e.id);
     });
     if (_R3.length && (!_cDt2 || !_cAmt)) out.notes.push("Expenses file: could not find the date or amount columns.");else _R3.forEach(function (r) {
       var date = fbDate(fbGet(r, _cDt2)),
@@ -9775,8 +9946,15 @@ function fbBuild(files, data, opt) {
       var total = opt && opt.expIncludesTax ? Math.abs(a) : r2(Math.abs(a) + tx);
       var vendor = fbGet(r, cV) || fbGet(r, cCat) || "Expense";
       var key = [date, fbNorm(vendor), total].join("|");
-      if (seen[key] > 0) {
-        seen[key]--;
+      var acct = cSrc ? fbAccount(fbGet(r, cSrc)) : "",
+        acctMethod = acct === "Scotia Visa" ? "Credit card" : acct === "Business debit" ? "Debit" : "";
+      if (seen[key] && seen[key].length) {
+        var oid = seen[key].shift();
+        if (acct) out.patch.push({
+          id: oid,
+          account: acct,
+          method: acctMethod
+        });
         out.counts.expSkip++;
         return;
       }
@@ -9787,7 +9965,8 @@ function fbBuild(files, data, opt) {
         category: fbCategory(fbGet(r, cCat) || vendor),
         amount: total,
         hst: tx ? r2(tx) : "",
-        method: fbPayMethod(fbGet(r, _cMe)),
+        method: acctMethod || fbPayMethod(fbGet(r, _cMe)),
+        account: acct || undefined,
         notes: fbGet(r, _cNo),
         receipt: null,
         imported: "freshbooks"
@@ -9803,6 +9982,16 @@ function fbBuild(files, data, opt) {
   }
   return out;
 }
+function ownKeys(e, r) { var t = Object.keys(e); if (Object.getOwnPropertySymbols) { var o = Object.getOwnPropertySymbols(e); r && (o = o.filter(function (r) { return Object.getOwnPropertyDescriptor(e, r).enumerable; })), t.push.apply(t, o); } return t; }
+
+
+
+
+
+
+
+
+
 function ownKeys(e, r) { var t = Object.keys(e); if (Object.getOwnPropertySymbols) { var o = Object.getOwnPropertySymbols(e); r && (o = o.filter(function (r) { return Object.getOwnPropertyDescriptor(e, r).enumerable; })), t.push.apply(t, o); } return t; }
 
 
@@ -9883,7 +10072,7 @@ function FreshBooksImport(_ref) {
   };
   var run = function () {
     var _run = _asyncToGenerator(_regenerator().m(function _callee() {
-      var r, s, dropOld, keepExp, _t;
+      var r, s, dropOld, oldList, keepExp, pm, usedOld, newExp, _t;
       return _regenerator().w(function (_context) {
         while (1) switch (_context.p = _context.n) {
           case 0:
@@ -9911,10 +10100,36 @@ function FreshBooksImport(_ref) {
               if (s !== data.settings) save("settings", s);
             }
             dropOld = rep && !!files.expenses;
+            oldList = dropOld ? data.expenses.filter(function (e) {
+              return e.imported === "freshbooks";
+            }) : [];
             keepExp = dropOld ? data.expenses.filter(function (e) {
               return e.imported !== "freshbooks";
             }) : data.expenses;
-            if (r.expenses.length || keepExp.length !== data.expenses.length) save("expenses", [].concat(_toConsumableArray(keepExp), _toConsumableArray(r.expenses)));
+            pm = {};
+            (r.patch || []).forEach(function (p) {
+              pm[p.id] = p;
+            });
+            keepExp = keepExp.map(function (e) {
+              return pm[e.id] && !e.account ? Object.assign({}, e, {
+                account: pm[e.id].account,
+                method: pm[e.id].method || e.method
+              }) : e;
+            });
+            usedOld = {};
+            newExp = r.expenses.map(function (e) {
+              if (!oldList.length) return e;
+              var o = oldList.find(function (x) {
+                return !usedOld[x.id] && x.date === e.date && rcAmtOk(parseFloat(e.amount) || 0, x);
+              });
+              if (!o) return e;
+              usedOld[o.id] = 1;
+              return Object.assign({}, e, {
+                receipt: e.receipt || o.receipt || null,
+                account: o.account && (!e.account || e.account === PAY_UNSET) ? o.account : e.account
+              });
+            });
+            if (newExp.length || keepExp.length !== data.expenses.length || (r.patch || []).length) save("expenses", keepExp.concat(newExp));
             setBusy(false);
             setMsg("Imported. You can find everything under Customers, Invoices and Expenses.");
             setRes(_objectSpread(_objectSpread({}, r), {}, {
@@ -9935,7 +10150,7 @@ function FreshBooksImport(_ref) {
   var oldFb = (data.expenses || []).filter(function (e) {
     return e.imported === "freshbooks";
   }).length;
-  var total = res ? res.customers.length + res.invoices.length + res.expenses.length : 0;
+  var total = res ? res.customers.length + res.invoices.length + res.expenses.length + (res.patch ? res.patch.length : 0) : 0;
   return React.createElement(Sheet, {
     title: "Import from FreshBooks",
     onClose: onClose,
@@ -10092,7 +10307,7 @@ function FreshBooksImport(_ref) {
       fontSize: 14,
       color: T.text
     }
-  }, React.createElement("div", null, "Customers: ", React.createElement("b", null, c.cust), " new", c.newFromInv ? " (" + c.newFromInv + " created from invoices)" : "", c.custSkip ? ", " + c.custSkip + " already in Books" : ""), React.createElement("div", null, "Invoices: ", React.createElement("b", null, c.inv), " new", c.invSkip ? ", " + c.invSkip + " already in Books" : "", c.invVoid ? ", " + c.invVoid + " voided (left out)" : ""), React.createElement("div", null, "Payments: ", React.createElement("b", null, c.pay), " recorded", c.paySkip ? ", " + c.paySkip + " for invoices not in this import (left out)" : ""), React.createElement("div", null, "Expenses: ", React.createElement("b", null, c.exp), " new", rep && files.expenses && oldFb > 0 && !res.done ? " (replacing " + oldFb + " from the earlier import)" : "", c.expSkip ? ", " + c.expSkip + " already in Books" : "")), c.paidNoPay > 0 && React.createElement("div", {
+  }, React.createElement("div", null, "Customers: ", React.createElement("b", null, c.cust), " new", c.newFromInv ? " (" + c.newFromInv + " created from invoices)" : "", c.custSkip ? ", " + c.custSkip + " already in Books" : ""), React.createElement("div", null, "Invoices: ", React.createElement("b", null, c.inv), " new", c.invSkip ? ", " + c.invSkip + " already in Books" : "", c.invVoid ? ", " + c.invVoid + " voided (left out)" : ""), React.createElement("div", null, "Payments: ", React.createElement("b", null, c.pay), " recorded", c.paySkip ? ", " + c.paySkip + " for invoices not in this import (left out)" : ""), React.createElement("div", null, "Expenses: ", React.createElement("b", null, c.exp), " new", rep && files.expenses && oldFb > 0 && !res.done ? " (replacing " + oldFb + " from the earlier import)" : "", c.expSkip ? ", " + c.expSkip + " already in Books" : "", res.patch && res.patch.length ? ", " + res.patch.length + " existing ones get “paid from” filled in" : "")), c.paidNoPay > 0 && React.createElement("div", {
     style: {
       marginTop: 10,
       fontSize: 12.5,
@@ -10173,6 +10388,1153 @@ function ownKeys(e, r) { var t = Object.keys(e); if (Object.getOwnPropertySymbol
 
 
 
+function bkCells(text) {
+  var t = String(text || "").replace(/^\uFEFF/, ""),
+    first = t.split(/\r?\n/)[0] || "";
+  var delim = (first.match(/\t/g) || []).length > (first.match(/,/g) || []).length ? "\t" : (first.match(/;/g) || []).length > (first.match(/,/g) || []).length ? ";" : ",";
+  var rows = [];
+  var row = [],
+    cur = "",
+    q = false;
+  for (var i = 0; i < t.length; i++) {
+    var ch = t[i];
+    if (q) {
+      if (ch === '"') {
+        if (t[i + 1] === '"') {
+          cur += '"';
+          i++;
+        } else q = false;
+      } else cur += ch;
+    } else if (ch === '"') q = true;else if (ch === delim) {
+      row.push(cur);
+      cur = "";
+    } else if (ch === "\n" || ch === "\r") {
+      if (ch === "\r" && t[i + 1] === "\n") i++;
+      row.push(cur);
+      cur = "";
+      if (row.some(function (c) {
+        return String(c).trim() !== "";
+      })) rows.push(row);
+      row = [];
+    } else cur += ch;
+  }
+  row.push(cur);
+  if (row.some(function (c) {
+    return String(c).trim() !== "";
+  })) rows.push(row);
+  return rows;
+}
+function bkNum(v) {
+  var s = String(v == null ? "" : v).replace(/[$,\s]/g, "").replace(/^\((.*)\)$/, "-$1");
+  return /^[-+]?(\d+\.?\d*|\.\d+)$/.test(s) ? parseFloat(s) : null;
+}
+function bkKeys(out) {
+  var cnt = {};
+  out.forEach(function (l) {
+    var k = l.date + "|" + l.desc + "|" + l.amt;
+    cnt[k] = (cnt[k] || 0) + 1;
+    l.key = k + "|" + cnt[k];
+  });
+  return out;
+}
+var BK_GENERIC = /^(pos purchase|pos return|bill payment|accounts payable|debit memo|credit memo|loans?\b|insurance|miscellaneous payment|business pad|customer transfer|deposit|correction|cheque|service charge|merchant deposit)/i;
+function bkParse(text, flip) {
+  var rows = bkCells(text),
+    out = [];
+  var isDate = function isDate(c) {
+    return /\d/.test(String(c)) && !!fbDate(String(c).trim()) && bkNum(c) === null;
+  };
+  var h = rows.findIndex(function (r) {
+    return !r.some(isDate) && /date/i.test(r.join(" ")) && /(desc|detail|payee|memo|merchant|narr|transaction|amount|debit|credit|withdraw|deposit)/i.test(r.join(" "));
+  });
+  if (h >= 0 && h > 6) h = -1;
+  if (h >= 0) {
+    var hd = rows[h].map(function (x) {
+        return String(x).toLowerCase();
+      }),
+      f = function f(re, no) {
+        return hd.findIndex(function (x) {
+          return re.test(x) && !(no && no.test(x));
+        });
+      };
+    var cD = f(/date/, /(settle|effective|value)/) >= 0 ? f(/date/, /(settle|effective|value)/) : f(/date/);
+    var cT = f(/desc|detail|payee|memo|merchant|narr|name/, /(date|sub)/);
+    if (cT < 0) cT = f(/transaction|type/, /date/);
+    var cS = f(/sub.?desc/),
+      cTy = f(/type of trans|^type$|trans.*type/);
+    var cDeb = f(/debit|withdraw|money out|paid out|charge/, /type/),
+      cCre = f(/credit|deposit|money in|paid in/, /(type|card)/),
+      cA = f(/amount|^cad|value/, /(balance|date)/);
+    rows.slice(h + 1).forEach(function (r) {
+      var date = fbDate(String(r[cD] || "").trim());
+      if (!date) return;
+      var a = null;
+      if (cDeb >= 0 || cCre >= 0) {
+        var _d = cDeb >= 0 ? bkNum(r[cDeb]) : null,
+          c = cCre >= 0 ? bkNum(r[cCre]) : null;
+        if (_d !== null || c !== null) a = (c || 0) - Math.abs(_d || 0);
+      } else if (cA >= 0) a = bkNum(r[cA]);
+      if (a === null || a === 0) return;
+      if (cTy >= 0) {
+        var ty = String(r[cTy] || "").trim().toLowerCase();
+        if (ty === "debit") a = -Math.abs(a);else if (ty === "credit") a = Math.abs(a);
+      }
+      var d = String(r[cT] === undefined ? "" : r[cT]).replace(/\s+/g, " ").trim();
+      var sub = cS >= 0 ? String(r[cS] || "").replace(/\s+/g, " ").trim() : "";
+      if (sub && BK_GENERIC.test(d)) d = d + " " + sub;
+      out.push({
+        date: date,
+        desc: d,
+        amt: r2(flip ? -a : a)
+      });
+    });
+  } else {
+    rows.forEach(function (r) {
+      var iD = r.findIndex(isDate);
+      if (iD < 0) return;
+      var nums = r.map(function (c, i) {
+        return i !== iD ? bkNum(c) : null;
+      });
+      var iA = nums.findIndex(function (x) {
+        return x !== null;
+      });
+      if (iA < 0 || nums[iA] === 0) return;
+      var seen = {};
+      var desc = r.filter(function (c, i) {
+        return i !== iD && bkNum(c) === null && String(c).trim() && !/^([-–]|debit|credit|dr|cr|withdrawal|deposit)$/i.test(String(c).trim());
+      }).map(function (c) {
+        return String(c).replace(/\s+/g, " ").trim();
+      }).filter(function (c) {
+        return seen[c] ? false : seen[c] = 1;
+      }).join(" ");
+      out.push({
+        date: fbDate(String(r[iD]).trim()),
+        desc: desc,
+        amt: r2(flip ? -nums[iA] : nums[iA])
+      });
+    });
+  }
+  return bkKeys(out);
+}
+function bkMon(s) {
+  return {
+    jan: 1,
+    feb: 2,
+    mar: 3,
+    apr: 4,
+    may: 5,
+    jun: 6,
+    jul: 7,
+    aug: 8,
+    sep: 9,
+    oct: 10,
+    nov: 11,
+    dec: 12
+  }[String(s || "").slice(0, 3).toLowerCase()] || 0;
+}
+function bkPdfParse(rows, flip) {
+  var sp = /Statement Period\s+([A-Za-z]{3})[a-z]*\.?\s+(\d{1,2}),?\s+(\d{4})\s*[-–]\s*([A-Za-z]{3})[a-z]*\.?\s+(\d{1,2}),?\s+(\d{4})/.exec(rows.join("\n"));
+  var endY = sp ? +sp[6] : new Date().getFullYear(),
+    endM = sp ? bkMon(sp[4]) : 12,
+    out = [];
+  rows.forEach(function (r) {
+    var m = /^(?:\d{2,3}\s+)?([A-Z][a-z]{2})\s+(\d{1,2})\s+([A-Z][a-z]{2})\s+(\d{1,2})\s+(.+?)\s+(-?)\$?([\d,]+\.\d{2})(\s*-|\s*CR)?$/.exec(String(r).trim());
+    if (!m || !bkMon(m[1]) || !bkMon(m[3]) || /sub-?total/i.test(m[5])) return;
+    var mo = bkMon(m[1]),
+      yr = mo > endM ? endY - 1 : endY,
+      v = parseFloat(m[7].replace(/,/g, "")),
+      credit = m[6] === "-" || !!m[8];
+    out.push({
+      date: yr + "-" + pad(mo) + "-" + pad(+m[2]),
+      desc: m[5].replace(/\s+/g, " ").trim(),
+      amt: r2((credit ? v : -v) * (flip ? -1 : 1))
+    });
+  });
+  return bkKeys(out);
+}
+function bkLoadPdfjs() {
+  return new Promise(function (res, rej) {
+    if (window.pdfjsLib) return res(window.pdfjsLib);
+    var s = document.createElement("script");
+    s.src = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js";
+    s.onload = function () {
+      try {
+        window.pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+        res(window.pdfjsLib);
+      } catch (e) {
+        rej(e);
+      }
+    };
+    s.onerror = function () {
+      return rej(new Error("Could not load the PDF reader. Check your internet connection and try again."));
+    };
+    document.head.appendChild(s);
+  });
+}
+var bkPat = function bkPat(d) {
+  return String(d || "").toLowerCase().replace(/[0-9#*]+/g, "").replace(/\s+/g, " ").trim();
+};
+function bkMatch(lines, expenses, invoices) {
+  var usedE = {},
+    usedP = {},
+    hold = {},
+    pays = [];
+  invoices.forEach(function (i) {
+    return (i.payments || []).forEach(function (p) {
+      return pays.push({
+        p: p,
+        i: i
+      });
+    });
+  });
+  lines.forEach(function (l, i) {
+    if (l.amt > 0 && /correction/i.test(l.desc)) {
+      var j = lines.findIndex(function (x, k) {
+        return !hold[k] && k !== i && x.amt < 0 && x.date === l.date && Math.abs(x.amt + l.amt) < 0.005 && !/correction/i.test(x.desc);
+      });
+      if (j >= 0) {
+        hold[i] = 1;
+        hold[j] = 1;
+      }
+    }
+  });
+  return lines.map(function (l, i) {
+    var hit = null,
+      expId = null;
+    if (hold[i]) hit = "Pre-authorization hold, reversed";else if (l.amt < 0) {
+      var a = -l.amt;
+      var best = null;
+      expenses.forEach(function (e) {
+        if (usedE[e.id]) return;
+        if (e.account && e.account !== l.acct && e.account !== PAY_UNSET) return;
+        var d = Math.abs(daysBetween(l.date, e.date));
+        if (d > 5 || !(Math.abs((parseFloat(e.amount) || 0) - a) < 0.015)) return;
+        var sc = d * 10 - rcScore(e.vendor, l.desc) - (e.account === l.acct ? 50 : 0);
+        if (!best || sc < best.sc) best = {
+          e: e,
+          sc: sc
+        };
+      });
+      if (best) {
+        usedE[best.e.id] = 1;
+        hit = "Expense: " + (best.e.vendor || best.e.category);
+        expId = best.e.id;
+      }
+    } else if (l.card) {
+      if (/payment/i.test(l.desc)) hit = "Payment to this account (not an expense)";
+    } else {
+      var _best = null;
+      pays.forEach(function (x) {
+        if (usedP[x.p.id]) return;
+        var d = Math.abs(daysBetween(l.date, x.p.date));
+        if (d > 7 || !(Math.abs((parseFloat(x.p.amount) || 0) - l.amt) < 0.015)) return;
+        if (!_best || d < _best.d) _best = {
+          x: x,
+          d: d
+        };
+      });
+      if (_best) {
+        usedP[_best.x.p.id] = 1;
+        hit = "Payment on " + _best.x.i.number;
+      }
+    }
+    return Object.assign({}, l, {
+      hit: hit,
+      expId: expId
+    });
+  });
+}
+function bkMethod(desc, card) {
+  var x = String(desc || "").toLowerCase();
+  if (card) return "Credit card";
+  if (/interac|e-?transfer|etransfer/.test(x)) return "Interac e-Transfer";
+  if (/cheque|check|chq/.test(x)) return "Cheque";
+  if (/\bcash\b/.test(x)) return "Cash";
+  return "Debit";
+}
+function bkVendor(desc) {
+  var s = String(desc || "").trim(),
+    prev = "";
+  while (s !== prev) {
+    prev = s;
+    s = s.replace(/^(fpos|pos|purchase|debit|credit|visa|interac|e-?transfer|pre-?auth(orized)?|payment|withdrawal|bill payment|online|misc(ellaneous)?|point of sale)\b[\s:*-]*/i, "").trim();
+  }
+  s = s.replace(/\s+[#*]?\d{4,}.*$/, "").trim();
+  return (s || String(desc || "Bank transaction")).slice(0, 40);
+}
+function bkGuess(name, text, accts) {
+  var by = function by(n) {
+    return accts.some(function (a) {
+      return a.name === n;
+    }) ? n : "";
+  };
+  var g = function g(x) {
+    return (/capital ?one/.test(x) ? by("Capital One") : "") || (/scotialine|line of credit|line.of.credit/.test(x) ? by("Personal line of credit") : "") || (/scene|visa|5688/.test(x) ? by("Scotia Visa") : "") || (/business|6414|select.?account/.test(x) ? by("Business debit") : "");
+  };
+  return g(String(name || "").toLowerCase()) || g(String(text || "").slice(0, 800).toLowerCase()) || (accts[0] ? accts[0].name : "");
+}
+function BankImport(_ref) {
+  var data = _ref.data,
+    save = _ref.save,
+    onClose = _ref.onClose;
+  var _useState = useState([]),
+    _useState2 = _slicedToArray(_useState, 2),
+    files = _useState2[0],
+    setFiles = _useState2[1];
+  var _useState3 = useState(data.expenses || []),
+    _useState4 = _slicedToArray(_useState3, 2),
+    ex = _useState4[0],
+    setEx = _useState4[1],
+    _useState5 = useState(data.invoices || []),
+    _useState6 = _slicedToArray(_useState5, 2),
+    invs = _useState6[0],
+    setInvs = _useState6[1];
+  var stg = useRef(data.settings || {});
+  var _useState7 = useState(stg.current.payAccounts || PAY_ACCTS),
+    _useState8 = _slicedToArray(_useState7, 2),
+    accts = _useState8[0],
+    setAccts = _useState8[1];
+  var _useState9 = useState(stg.current.bankSkip || []),
+    _useState0 = _slicedToArray(_useState9, 2),
+    skip = _useState0[0],
+    setSkip = _useState0[1],
+    _useState1 = useState(stg.current.bankSkipPat || []),
+    _useState10 = _slicedToArray(_useState1, 2),
+    skipPat = _useState10[0],
+    setSkipPat = _useState10[1];
+  var _useState11 = useState("review"),
+    _useState12 = _slicedToArray(_useState11, 2),
+    view = _useState12[0],
+    setView = _useState12[1],
+    _useState13 = useState(30),
+    _useState14 = _slicedToArray(_useState13, 2),
+    limit = _useState14[0],
+    setLimit = _useState14[1],
+    _useState15 = useState(""),
+    _useState16 = _slicedToArray(_useState15, 2),
+    note = _useState16[0],
+    setNote = _useState16[1],
+    _useState17 = useState(false),
+    _useState18 = _slicedToArray(_useState17, 2),
+    busy = _useState18[0],
+    setBusy = _useState18[1];
+  var _useState19 = useState({
+      name: "",
+      kind: "personal",
+      card: true
+    }),
+    _useState20 = _slicedToArray(_useState19, 2),
+    nw = _useState20[0],
+    setNw = _useState20[1],
+    _useState21 = useState(false),
+    _useState22 = _slicedToArray(_useState21, 2),
+    showNw = _useState22[0],
+    setShowNw = _useState22[1];
+  var rate = data.settings.taxRate;
+  var saveSettings = function saveSettings(patch) {
+    stg.current = Object.assign({}, stg.current, patch);
+    save("settings", stg.current);
+  };
+  var readPdf = function () {
+    var _readPdf = _asyncToGenerator(_regenerator().m(function _callee(file) {
+      var lib, buf, pdf, rows, _loop, p;
+      return _regenerator().w(function (_context2) {
+        while (1) switch (_context2.n) {
+          case 0:
+            _context2.n = 1;
+            return bkLoadPdfjs();
+          case 1:
+            lib = _context2.v;
+            _context2.n = 2;
+            return file.arrayBuffer();
+          case 2:
+            buf = _context2.v;
+            _context2.n = 3;
+            return lib.getDocument({
+              data: new Uint8Array(buf)
+            }).promise;
+          case 3:
+            pdf = _context2.v;
+            rows = [];
+            _loop = _regenerator().m(function _loop() {
+              var pg, tc, rs;
+              return _regenerator().w(function (_context) {
+                while (1) switch (_context.n) {
+                  case 0:
+                    _context.n = 1;
+                    return pdf.getPage(p);
+                  case 1:
+                    pg = _context.v;
+                    _context.n = 2;
+                    return pg.getTextContent();
+                  case 2:
+                    tc = _context.v;
+                    rs = [];
+                    tc.items.forEach(function (it) {
+                      if (!String(it.str).trim()) return;
+                      var y = it.transform[5],
+                        x = it.transform[4];
+                      var r = rs.find(function (q) {
+                        return Math.abs(q.y - y) < 2.5;
+                      });
+                      if (!r) {
+                        r = {
+                          y: y,
+                          a: []
+                        };
+                        rs.push(r);
+                      }
+                      r.a.push({
+                        x: x,
+                        s: it.str
+                      });
+                    });
+                    rs.sort(function (a, b) {
+                      return b.y - a.y;
+                    }).forEach(function (r) {
+                      return rows.push(r.a.sort(function (a, b) {
+                        return a.x - b.x;
+                      }).map(function (i) {
+                        return i.s;
+                      }).join(" ").replace(/\s+/g, " ").trim());
+                    });
+                  case 3:
+                    return _context.a(2);
+                }
+              }, _loop);
+            });
+            p = 1;
+          case 4:
+            if (!(p <= pdf.numPages)) {
+              _context2.n = 6;
+              break;
+            }
+            return _context2.d(_regeneratorValues(_loop()), 5);
+          case 5:
+            p++;
+            _context2.n = 4;
+            break;
+          case 6:
+            return _context2.a(2, rows);
+        }
+      }, _callee);
+    }));
+    function readPdf(_x) {
+      return _readPdf.apply(this, arguments);
+    }
+    return readPdf;
+  }();
+  var pick = function () {
+    var _pick = _asyncToGenerator(_regenerator().m(function _callee2(list) {
+      var _loop2, _i, _Array$from;
+      return _regenerator().w(function (_context4) {
+        while (1) switch (_context4.n) {
+          case 0:
+            setNote("");
+            _loop2 = _regenerator().m(function _loop2() {
+              var file, _rows, text, _t;
+              return _regenerator().w(function (_context3) {
+                while (1) switch (_context3.p = _context3.n) {
+                  case 0:
+                    file = _Array$from[_i];
+                    _context3.p = 1;
+                    if (!(/\.pdf$/i.test(file.name) || file.type === "application/pdf")) {
+                      _context3.n = 3;
+                      break;
+                    }
+                    setBusy(true);
+                    _context3.n = 2;
+                    return readPdf(file);
+                  case 2:
+                    _rows = _context3.v;
+                    setBusy(false);
+                    setFiles(function (f) {
+                      return f.concat([{
+                        name: file.name,
+                        rows: _rows,
+                        acct: bkGuess(file.name, _rows.join(" "), accts),
+                        flip: false
+                      }]);
+                    });
+                    _context3.n = 5;
+                    break;
+                  case 3:
+                    _context3.n = 4;
+                    return new Promise(function (rs) {
+                      var rd = new FileReader();
+                      rd.onload = function () {
+                        return rs(String(rd.result || ""));
+                      };
+                      rd.readAsText(file);
+                    });
+                  case 4:
+                    text = _context3.v;
+                    setFiles(function (f) {
+                      return f.concat([{
+                        name: file.name,
+                        text: text,
+                        acct: bkGuess(file.name, text, accts),
+                        flip: false
+                      }]);
+                    });
+                  case 5:
+                    _context3.n = 7;
+                    break;
+                  case 6:
+                    _context3.p = 6;
+                    _t = _context3.v;
+                    setBusy(false);
+                    setNote("Could not read " + file.name + ": " + (_t && _t.message ? _t.message : "unknown error"));
+                  case 7:
+                    return _context3.a(2);
+                }
+              }, _loop2, null, [[1, 6]]);
+            });
+            _i = 0, _Array$from = Array.from(list || []);
+          case 1:
+            if (!(_i < _Array$from.length)) {
+              _context4.n = 3;
+              break;
+            }
+            return _context4.d(_regeneratorValues(_loop2()), 2);
+          case 2:
+            _i++;
+            _context4.n = 1;
+            break;
+          case 3:
+            return _context4.a(2);
+        }
+      }, _callee2);
+    }));
+    function pick(_x2) {
+      return _pick.apply(this, arguments);
+    }
+    return pick;
+  }();
+  var upd = function upd(k, patch) {
+    return setFiles(function (f) {
+      return f.map(function (x, i) {
+        return i === k ? Object.assign({}, x, patch) : x;
+      });
+    });
+  };
+  var acctOf = function acctOf(n) {
+    return accts.find(function (a) {
+      return a.name === n;
+    }) || {
+      name: n,
+      kind: "personal",
+      card: false
+    };
+  };
+  var parsed = files.map(function (f) {
+    return (f.rows ? bkPdfParse(f.rows, f.flip) : bkParse(f.text, f.flip)).map(function (l) {
+      return Object.assign({}, l, {
+        acct: f.acct,
+        card: !!acctOf(f.acct).card
+      });
+    });
+  });
+  var all = [];
+  parsed.forEach(function (p) {
+    return p.forEach(function (l) {
+      return all.push(l);
+    });
+  });
+  var seenK = {};
+  var lines = all.filter(function (l) {
+    var k = l.acct + "|" + l.key;
+    return seenK[k] ? false : seenK[k] = 1;
+  }).sort(function (a, b) {
+    return b.date.localeCompare(a.date);
+  });
+  var matched = bkMatch(lines, ex, invs);
+  var sk = {};
+  skip.forEach(function (k) {
+    sk[k] = 1;
+  });
+  var sp = {};
+  skipPat.forEach(function (k) {
+    sp[k] = 1;
+  });
+  var rows = matched.map(function (l) {
+    return Object.assign({}, l, {
+      pat: bkPat(l.desc),
+      ign: !!sk[l.acct + "|" + l.key] || !!sp[bkPat(l.desc)]
+    });
+  });
+  var nIn = rows.filter(function (l) {
+      return l.hit;
+    }).length,
+    nIgn = rows.filter(function (l) {
+      return !l.hit && l.ign;
+    }).length,
+    nRev = rows.length - nIn - nIgn;
+  var patCount = {};
+  rows.forEach(function (l) {
+    if (!l.hit && !l.ign) patCount[l.pat] = (patCount[l.pat] || 0) + 1;
+  });
+  var shown = rows.filter(function (l) {
+    return view === "books" ? !!l.hit : view === "ignored" ? !l.hit && l.ign : !l.hit && !l.ign;
+  });
+  var exById = {};
+  ex.forEach(function (e) {
+    exById[e.id] = e;
+  });
+  var tagGroups = {};
+  rows.forEach(function (l) {
+    if (l.expId && l.acct && exById[l.expId] && exById[l.expId].account !== l.acct) {
+      (tagGroups[l.acct] = tagGroups[l.acct] || []).push(l.expId);
+    }
+  });
+  var setSkipList = function setSkipList(next) {
+    setSkip(next);
+    saveSettings({
+      bankSkip: next
+    });
+  };
+  var setPatList = function setPatList(next) {
+    setSkipPat(next);
+    saveSettings({
+      bankSkipPat: next
+    });
+  };
+  var addExpense = function addExpense(l) {
+    var bankFee = /\b(fee|fees|interest|service charge|nsf|overdraft)\b/i.test(l.desc),
+      cat = bankFee ? "Other" : fbCategory(l.desc),
+      a = -l.amt,
+      r = NO_HST_CATS.includes(cat) || bankFee ? 0 : parseFloat(rate) || 0;
+    var e = {
+      id: uid() + Math.random(),
+      date: l.date,
+      vendor: bkVendor(l.desc),
+      category: cat,
+      amount: a,
+      hst: r ? r2(a * r / (100 + r)) : "",
+      method: bkMethod(l.desc, l.card),
+      account: l.acct,
+      notes: "From bank statement",
+      receipt: null,
+      imported: "bank"
+    };
+    var next = ex.concat([e]);
+    setEx(next);
+    save("expenses", next);
+  };
+  var tag = function tag(name) {
+    var ids = {};
+    (tagGroups[name] || []).forEach(function (id) {
+      ids[id] = 1;
+    });
+    var card = !!acctOf(name).card;
+    var next = ex.map(function (e) {
+      return ids[e.id] ? Object.assign({}, e, {
+        account: name,
+        method: card ? "Credit card" : !e.method || e.method === "Other" || e.method === "Credit card" ? "Debit" : e.method
+      }) : e;
+    });
+    setEx(next);
+    save("expenses", next);
+  };
+  var openInv = invs.filter(function (i) {
+    return i.status !== "Draft" && !i.archived && calc(i).balance > 0.005;
+  });
+  var cands = function cands(l) {
+    return openInv.map(function (i) {
+      var c = (data.customers || []).find(function (x) {
+          return x.id === i.customerId;
+        }),
+        bal = calc(i).balance;
+      return {
+        i: i,
+        bal: bal,
+        lab: custLabel(c),
+        near: Math.abs(bal - l.amt) < 0.015 ? 0 : 1,
+        s: rcScore(custLabel(c) + " " + (c && c.business || "") + " " + (c && c.billingName || ""), l.desc)
+      };
+    }).sort(function (x, y) {
+      return x.near - y.near || y.s - x.s || (x.i.dueDate || "").localeCompare(y.i.dueDate || "");
+    }).slice(0, 8);
+  };
+  var recordPay = function recordPay(l, id) {
+    var inv = invs.find(function (i) {
+      return String(i.id) === id;
+    });
+    if (!inv) return;
+    var bal = calc(inv).balance,
+      amt = l.amt > bal + 0.005 ? bal : l.amt;
+    var p = {
+      id: uid() + Math.random(),
+      date: l.date,
+      amount: r2(amt),
+      method: bkMethod(l.desc, false) === "Debit" ? "Bank transfer" : bkMethod(l.desc, false),
+      note: "From bank statement" + (l.amt > bal + 0.005 ? " (deposit was " + money(l.amt) + ")" : "")
+    };
+    var next = invs.map(function (i) {
+      return i.id === inv.id ? Object.assign({}, i, {
+        payments: (i.payments || []).concat([p])
+      }) : i;
+    });
+    setInvs(next);
+    save("invoices", next);
+    if (l.amt > bal + 0.005) setNote("That deposit was " + money(l.amt) + ", more than the " + money(bal) + " owing, so only " + money(bal) + " was recorded.");
+  };
+  var addAcct = function addAcct() {
+    var n = nw.name.trim();
+    if (!n || accts.some(function (a) {
+      return a.name.toLowerCase() === n.toLowerCase();
+    })) return;
+    var next = accts.concat([{
+      name: n,
+      kind: nw.kind,
+      card: !!nw.card
+    }]);
+    setAccts(next);
+    saveSettings({
+      payAccounts: next
+    });
+    setNw({
+      name: "",
+      kind: "personal",
+      card: true
+    });
+    setShowNw(false);
+  };
+  var selS = {
+    background: T.card2,
+    color: T.text,
+    border: "1px solid " + T.line2,
+    borderRadius: 8,
+    padding: 10,
+    width: "100%",
+    fontSize: 14
+  };
+  return React.createElement(Sheet, {
+    wide: true,
+    title: "Import bank statement",
+    onClose: onClose
+  }, React.createElement("div", {
+    style: {
+      fontSize: 14,
+      color: T.mid,
+      lineHeight: 1.55,
+      marginBottom: 12
+    }
+  }, "Choose a statement (CSV or PDF) and say which account it is for. Books ticks off lines it already has, and lists the rest so you can record a deposit on an invoice, add a withdrawal as an expense, or ignore it. Matched expenses can be tagged with the account that paid them. Nothing changes until you tap."), React.createElement("label", {
+    style: {
+      display: "flex",
+      alignItems: "center",
+      justifyContent: "center",
+      gap: 8,
+      border: "1.5px dashed " + T.line2,
+      borderRadius: 10,
+      padding: 16,
+      color: T.green,
+      fontWeight: 700,
+      cursor: "pointer",
+      marginBottom: 12
+    }
+  }, React.createElement(Ico, {
+    n: "download",
+    size: 16
+  }), " ", busy ? "Reading PDF…" : files.length ? "Add another statement" : "Choose statement (CSV or PDF)", React.createElement("input", {
+    "data-bkfile": true,
+    type: "file",
+    accept: ".csv,.pdf,text/csv,text/plain,application/pdf",
+    multiple: true,
+    style: {
+      display: "none"
+    },
+    onChange: function onChange(ev) {
+      pick(ev.target.files);
+      ev.target.value = "";
+    }
+  })), files.map(function (f, k) {
+    return React.createElement(Card, {
+      key: k,
+      style: {
+        padding: 12,
+        marginBottom: 8
+      }
+    }, React.createElement("div", {
+      style: {
+        display: "flex",
+        justifyContent: "space-between",
+        gap: 8
+      }
+    }, React.createElement("div", {
+      style: {
+        fontWeight: 700,
+        color: T.text,
+        fontSize: 13,
+        wordBreak: "break-all"
+      }
+    }, f.name), React.createElement("button", {
+      onClick: function onClick() {
+        return setFiles(function (fs) {
+          return fs.filter(function (_, i) {
+            return i !== k;
+          });
+        });
+      },
+      style: {
+        background: "none",
+        border: "none",
+        color: T.dim,
+        cursor: "pointer"
+      }
+    }, "Remove")), React.createElement("div", {
+      style: {
+        fontSize: 12,
+        color: T.dim,
+        margin: "4px 0 8px"
+      }
+    }, parsed[k].length, " line", parsed[k].length === 1 ? "" : "s", " read", parsed[k].length ? " · " + parsed[k].map(function (l) {
+      return l.date;
+    }).sort()[0] + " to " + parsed[k].map(function (l) {
+      return l.date;
+    }).sort().slice(-1)[0] : ""), React.createElement("div", {
+      style: {
+        display: "flex",
+        gap: 8,
+        flexWrap: "wrap",
+        alignItems: "center"
+      }
+    }, React.createElement("select", {
+      "data-bkacct": true,
+      value: f.acct,
+      onChange: function onChange(ev) {
+        return upd(k, {
+          acct: ev.target.value
+        });
+      },
+      style: Object.assign({}, selS, {
+        width: "auto",
+        padding: 8,
+        fontSize: 13
+      })
+    }, accts.map(function (a) {
+      return React.createElement("option", {
+        key: a.name,
+        value: a.name
+      }, a.name + (a.kind === "personal" ? " (personal / mixed)" : ""));
+    })), React.createElement("label", {
+      style: {
+        fontSize: 12,
+        color: T.mid,
+        display: "flex",
+        gap: 6,
+        alignItems: "center"
+      }
+    }, React.createElement("input", {
+      "data-bkflip": true,
+      type: "checkbox",
+      checked: f.flip,
+      onChange: function onChange(ev) {
+        return upd(k, {
+          flip: ev.target.checked
+        });
+      }
+    }), " Reverse money in / out")), parsed[k].length === 0 && React.createElement("div", {
+      style: {
+        fontSize: 12,
+        color: T.amber,
+        marginTop: 6
+      }
+    }, "No transactions found in this file. Send it to me and I will add support for its layout."));
+  }), React.createElement("div", {
+    style: {
+      marginBottom: 12
+    }
+  }, showNw ? React.createElement(Card, {
+    style: {
+      padding: 12
+    }
+  }, React.createElement("div", {
+    style: {
+      fontWeight: 700,
+      color: T.text,
+      fontSize: 13,
+      marginBottom: 8
+    }
+  }, "New account"), React.createElement("input", {
+    "data-bknewname": true,
+    value: nw.name,
+    onChange: function onChange(ev) {
+      return setNw(Object.assign({}, nw, {
+        name: ev.target.value
+      }));
+    },
+    placeholder: "e.g. RBC Visa",
+    style: Object.assign({}, selS, {
+      marginBottom: 8
+    })
+  }), React.createElement("div", {
+    style: {
+      display: "flex",
+      gap: 8,
+      flexWrap: "wrap",
+      alignItems: "center",
+      marginBottom: 8
+    }
+  }, React.createElement("select", {
+    value: nw.kind,
+    onChange: function onChange(ev) {
+      return setNw(Object.assign({}, nw, {
+        kind: ev.target.value
+      }));
+    },
+    style: Object.assign({}, selS, {
+      width: "auto",
+      padding: 8,
+      fontSize: 13
+    })
+  }, React.createElement("option", {
+    value: "business"
+  }, "Business account"), React.createElement("option", {
+    value: "personal"
+  }, "Personal / mixed use")), React.createElement("label", {
+    style: {
+      fontSize: 12,
+      color: T.mid,
+      display: "flex",
+      gap: 6,
+      alignItems: "center"
+    }
+  }, React.createElement("input", {
+    type: "checkbox",
+    checked: nw.card,
+    onChange: function onChange(ev) {
+      return setNw(Object.assign({}, nw, {
+        card: ev.target.checked
+      }));
+    }
+  }), " Card or credit line")), React.createElement("div", {
+    style: {
+      display: "flex",
+      gap: 8
+    }
+  }, React.createElement(Btn, {
+    onClick: function onClick() {
+      return setShowNw(false);
+    },
+    style: {
+      flex: 1
+    }
+  }, "Cancel"), React.createElement(Btn, {
+    kind: "primary",
+    "data-bkaddacct": true,
+    onClick: addAcct,
+    style: {
+      flex: 2
+    }
+  }, "Add account"))) : React.createElement(Btn, {
+    onClick: function onClick() {
+      return setShowNw(true);
+    },
+    style: {
+      width: "100%"
+    }
+  }, "+ Add a payment account")), note && React.createElement("div", {
+    style: {
+      fontSize: 13,
+      color: T.amber,
+      margin: "0 0 10px"
+    }
+  }, note), rows.length > 0 && React.createElement("div", null, React.createElement("div", {
+    "data-bksum": true,
+    style: {
+      fontSize: 13,
+      color: T.mid,
+      margin: "6px 0 8px"
+    }
+  }, rows.length, " lines \xB7 ", nIn, " already in Books \xB7 ", nRev, " to review"), Object.keys(tagGroups).map(function (n) {
+    return React.createElement(Btn, {
+      key: n,
+      "data-bktag": true,
+      onClick: function onClick() {
+        return tag(n);
+      },
+      style: {
+        width: "100%",
+        marginBottom: 8
+      }
+    }, "Tag ", tagGroups[n].length, " matched expense", tagGroups[n].length === 1 ? "" : "s", " as \u201C", n, "\u201D");
+  }), React.createElement(Chips, {
+    value: view,
+    onChange: function onChange(v) {
+      setView(v);
+      setLimit(30);
+    },
+    options: [{
+      v: "review",
+      l: "To review (" + nRev + ")"
+    }, {
+      v: "books",
+      l: "In Books (" + nIn + ")"
+    }, {
+      v: "ignored",
+      l: "Ignored (" + nIgn + ")"
+    }]
+  }), shown.slice(0, limit).map(function (l) {
+    var isIn = l.amt > 0,
+      personal = acctOf(l.acct).kind === "personal";
+    return React.createElement(Card, {
+      key: l.acct + l.key,
+      "data-bkrow": true,
+      style: {
+        padding: 12,
+        marginBottom: 8
+      }
+    }, React.createElement("div", {
+      style: {
+        display: "flex",
+        justifyContent: "space-between",
+        gap: 10
+      }
+    }, React.createElement("div", {
+      style: {
+        minWidth: 0
+      }
+    }, React.createElement("div", {
+      style: {
+        fontWeight: 700,
+        color: T.text,
+        fontSize: 14,
+        wordBreak: "break-word"
+      }
+    }, l.desc || "(no description)"), React.createElement("div", {
+      style: {
+        fontSize: 12,
+        color: T.dim
+      }
+    }, fmtDate(l.date), " \xB7 ", l.acct)), React.createElement("div", {
+      style: {
+        fontWeight: 700,
+        color: isIn ? T.green : T.text,
+        fontVariantNumeric: "tabular-nums",
+        flexShrink: 0
+      }
+    }, isIn ? "+" : "-", money(Math.abs(l.amt)))), l.hit && React.createElement("div", {
+      style: {
+        fontSize: 12,
+        color: T.green,
+        marginTop: 6
+      }
+    }, "\u2713 ", l.hit, l.expId && exById[l.expId] && exById[l.expId].account ? " · " + exById[l.expId].account : ""), !l.hit && !l.ign && React.createElement("div", {
+      style: {
+        marginTop: 8
+      }
+    }, isIn && !l.card && React.createElement("select", {
+      "data-bkinv": true,
+      value: "",
+      onChange: function onChange(ev) {
+        return ev.target.value && recordPay(l, ev.target.value);
+      },
+      style: Object.assign({}, selS, {
+        marginBottom: 8
+      })
+    }, React.createElement("option", {
+      value: ""
+    }, openInv.length ? "Record as a payment on…" : "No unpaid invoices"), cands(l).map(function (x) {
+      return React.createElement("option", {
+        key: x.i.id,
+        value: String(x.i.id)
+      }, (x.near === 0 ? "✓ " : "") + x.i.number + " · " + x.lab + " · owing " + money(x.bal));
+    })), !isIn && personal && React.createElement("div", {
+      style: {
+        fontSize: 11,
+        color: T.dim,
+        marginBottom: 6
+      }
+    }, "Personal / mixed account: only add it if it was a business purchase."), React.createElement("div", {
+      style: {
+        display: "flex",
+        gap: 8
+      }
+    }, !isIn && React.createElement(Btn, {
+      "data-bkadd": true,
+      onClick: function onClick() {
+        return addExpense(l);
+      },
+      style: {
+        flex: 2
+      }
+    }, "Add as expense"), React.createElement(Btn, {
+      onClick: function onClick() {
+        return setSkipList(skip.concat([l.acct + "|" + l.key]));
+      },
+      style: {
+        flex: 1
+      }
+    }, "Ignore")), patCount[l.pat] > 1 && l.pat && React.createElement(Btn, {
+      "data-bkpat": true,
+      onClick: function onClick() {
+        return setPatList(skipPat.concat([l.pat]));
+      },
+      style: {
+        width: "100%",
+        marginTop: 8
+      }
+    }, "Ignore all ", patCount[l.pat], " like this")), !l.hit && l.ign && React.createElement("div", {
+      style: {
+        marginTop: 8
+      }
+    }, sp[l.pat] ? React.createElement(Btn, {
+      onClick: function onClick() {
+        return setPatList(skipPat.filter(function (k) {
+          return k !== l.pat;
+        }));
+      },
+      style: {
+        width: "100%"
+      }
+    }, "Stop ignoring lines like this") : React.createElement(Btn, {
+      onClick: function onClick() {
+        return setSkipList(skip.filter(function (k) {
+          return k !== l.acct + "|" + l.key;
+        }));
+      },
+      style: {
+        width: "100%"
+      }
+    }, "Restore to review")));
+  }), shown.length > limit && React.createElement(Btn, {
+    onClick: function onClick() {
+      return setLimit(function (x) {
+        return x + 30;
+      });
+    },
+    style: {
+      width: "100%"
+    }
+  }, "Show more (", shown.length - limit, " more)"), shown.length === 0 && React.createElement("div", {
+    style: {
+      fontSize: 13,
+      color: T.dim,
+      padding: 12
+    }
+  }, "Nothing here.")), React.createElement(Btn, {
+    kind: "primary",
+    onClick: onClose,
+    style: {
+      width: "100%",
+      marginTop: 12
+    }
+  }, "Done"));
+}
+function ownKeys(e, r) { var t = Object.keys(e); if (Object.getOwnPropertySymbols) { var o = Object.getOwnPropertySymbols(e); r && (o = o.filter(function (r) { return Object.getOwnPropertyDescriptor(e, r).enumerable; })), t.push.apply(t, o); } return t; }
+
+
+
+
+
+
+
+
+
+
+
 function Settings(_ref) {
   var data = _ref.data,
     save = _ref.save,
@@ -10202,6 +11564,10 @@ function Settings(_ref) {
     _useState10 = _slicedToArray(_useState1, 2),
     fbOpen = _useState10[0],
     setFbOpen = _useState10[1];
+  var _useState11 = useState(false),
+    _useState12 = _slicedToArray(_useState11, 2),
+    bkOpen = _useState12[0],
+    setBkOpen = _useState12[1];
   useEffect(function () {
     listBackups().then(setSnaps);
   }, []);
@@ -10565,11 +11931,28 @@ function Settings(_ref) {
   }, React.createElement(Ico, {
     n: "download",
     size: 16
-  }), " Import from FreshBooks")), fbOpen && React.createElement(FreshBooksImport, {
+  }), " Import from FreshBooks"), React.createElement(Btn, {
+    "data-bkopen": true,
+    onClick: function onClick() {
+      return setBkOpen(true);
+    },
+    style: {
+      marginTop: 8
+    }
+  }, React.createElement(Ico, {
+    n: "download",
+    size: 16
+  }), " Import bank statement")), fbOpen && React.createElement(FreshBooksImport, {
     data: data,
     save: save,
     onClose: function onClose() {
       return setFbOpen(false);
+    }
+  }), bkOpen && React.createElement(BankImport, {
+    data: data,
+    save: save,
+    onClose: function onClose() {
+      return setBkOpen(false);
     }
   }), React.createElement(Card, {
     style: {
