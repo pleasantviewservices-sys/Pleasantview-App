@@ -4,7 +4,7 @@
   "short_name": "PV Books",
   "description": "Invoices, expenses and reports for Pleasantview Property Services",
   "start_url": "books.html",
-  "scope": "./",
+  "scope": "./books.html",
   "display": "standalone",
   "background_color": "#1f4a18",
   "theme_color": "#1f4a18",
