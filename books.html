@@ -8168,6 +8168,235 @@ var _excluded = ["isNew"];
 
 
 
+function ReceiptViewer(_ref) {
+  var src = _ref.src,
+    title = _ref.title,
+    onClose = _ref.onClose;
+  var _useState = useState(0),
+    _useState2 = _slicedToArray(_useState, 2),
+    z = _useState2[0],
+    setZ = _useState2[1];
+  useEffect(function () {
+    var k = function k(ev) {
+      if (ev.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", k);
+    return function () {
+      return window.removeEventListener("keydown", k);
+    };
+  }, []);
+  var steps = [0, 1.5, 2.5, 4];
+  var idx = steps.indexOf(z);
+  var bs = {
+    background: "rgba(255,255,255,0.14)",
+    color: "#fff",
+    border: "1px solid rgba(255,255,255,0.3)",
+    borderRadius: 8,
+    padding: "0 14px",
+    minHeight: 40,
+    minWidth: 44,
+    fontSize: 15,
+    fontWeight: 700,
+    cursor: "pointer",
+    fontFamily: "inherit"
+  };
+  return React.createElement("div", {
+    "data-rcview": true,
+    style: {
+      position: "fixed",
+      inset: 0,
+      zIndex: 1500,
+      background: "rgba(0,0,0,0.94)",
+      display: "flex",
+      flexDirection: "column"
+    }
+  }, React.createElement("div", {
+    style: {
+      display: "flex",
+      gap: 8,
+      alignItems: "center",
+      padding: "10px 12px"
+    }
+  }, React.createElement("div", {
+    style: {
+      flex: 1,
+      minWidth: 0,
+      color: "#fff",
+      fontWeight: 700,
+      fontSize: 14,
+      overflow: "hidden",
+      textOverflow: "ellipsis",
+      whiteSpace: "nowrap"
+    }
+  }, title || "Receipt"), React.createElement("button", {
+    type: "button",
+    "data-rczout": true,
+    "aria-label": "Zoom out",
+    onClick: function onClick() {
+      return setZ(steps[Math.max(0, idx - 1)]);
+    },
+    style: bs
+  }, "\u2212"), React.createElement("button", {
+    type: "button",
+    onClick: function onClick() {
+      return setZ(0);
+    },
+    style: bs
+  }, "Fit"), React.createElement("button", {
+    type: "button",
+    "data-rczin": true,
+    "aria-label": "Zoom in",
+    onClick: function onClick() {
+      return setZ(steps[Math.min(3, idx + 1)]);
+    },
+    style: bs
+  }, "+"), React.createElement("button", {
+    type: "button",
+    "data-rcclose": true,
+    onClick: onClose,
+    style: bs
+  }, "Close")), React.createElement("div", {
+    style: {
+      flex: 1,
+      minHeight: 0,
+      overflow: "auto",
+      touchAction: "pan-x pan-y pinch-zoom",
+      display: "flex",
+      justifyContent: z ? "flex-start" : "center",
+      alignItems: z ? "flex-start" : "center",
+      padding: 8
+    }
+  }, React.createElement("img", {
+    "data-rcimg": true,
+    src: src,
+    alt: "Receipt",
+    onClick: function onClick() {
+      return setZ(z ? 0 : 2.5);
+    },
+    style: z ? {
+      width: z * 100 + "%",
+      maxWidth: "none",
+      flexShrink: 0,
+      display: "block",
+      cursor: "zoom-out"
+    } : {
+      maxWidth: "100%",
+      maxHeight: "100%",
+      objectFit: "contain",
+      cursor: "zoom-in"
+    }
+  })));
+}
+function rcLoadTess() {
+  return new Promise(function (res, rej) {
+    if (window.Tesseract) return res(window.Tesseract);
+    var s = document.createElement("script");
+    s.src = "https://cdnjs.cloudflare.com/ajax/libs/tesseract.js/5.1.0/tesseract.min.js";
+    s.onload = function () {
+      return res(window.Tesseract);
+    };
+    s.onerror = function () {
+      return rej(new Error("The text reader could not load. Check your internet connection."));
+    };
+    document.head.appendChild(s);
+  });
+}
+function rcFacts(text) {
+  var t = String(text || ""),
+    inv = [],
+    tm = [],
+    tot = [];
+  var add = function add(a, v) {
+    if (v && a.indexOf(v) < 0) a.push(v);
+  };
+  var re = /(invoice|inv|receipt|rcpt|trans(?:action)?|txn|ref(?:erence)?|order|ticket|slip|auth(?:orization)?|approval|seq)\s*(?:no\.?|number|num|nbr|id|#)?\s*[:#.\-]*\s*([A-Z0-9][A-Z0-9\-]{3,})/gi;
+  var m;
+  while (m = re.exec(t)) {
+    var v = m[2].replace(/[^A-Za-z0-9]/g, "").toUpperCase();
+    if ((v.match(/\d/g) || []).length >= 3) add(inv, v);
+  }
+  var rt = /\b([01]?\d|2[0-3]):([0-5]\d)(?::([0-5]\d))?\s*([AaPp][Mm])?/g;
+  while (m = rt.exec(t)) {
+    var h = parseInt(m[1], 10);
+    var ap = (m[4] || "").toUpperCase();
+    if (ap === "PM" && h < 12) h += 12;
+    if (ap === "AM" && h === 12) h = 0;
+    add(tm, (h < 10 ? "0" : "") + h + ":" + m[2] + (m[3] ? ":" + m[3] : ""));
+  }
+  var rg = /total[^0-9\n]{0,18}\$?\s*([0-9][0-9,]*\.[0-9]{2})/gi;
+  while (m = rg.exec(t)) add(tot, m[1].replace(/,/g, ""));
+  return {
+    inv: inv,
+    tm: tm,
+    tot: tot
+  };
+}
+function rcCompare(F) {
+  var ord = ["1st", "2nd", "3rd", "4th", "5th", "6th", "7th", "8th"];
+  var best = null;
+  for (var a = 0; a < F.length; a++) {
+    var _loop = function _loop(b) {
+      var si = F[a].inv.filter(function (v) {
+          return F[b].inv.indexOf(v) >= 0;
+        }),
+        st = F[a].tm.filter(function (v) {
+          return F[b].tm.indexOf(v) >= 0;
+        });
+      var hit = null;
+      if (si.length) hit = {
+        r: 3,
+        what: "number (" + si[0] + ")",
+        strong: true
+      };else if (st.some(function (x) {
+        return x.length > 5;
+      })) hit = {
+        r: 2,
+        what: "time stamp (" + st.filter(function (x) {
+          return x.length > 5;
+        })[0] + ")",
+        strong: true
+      };else if (st.length) hit = {
+        r: 1,
+        what: "time (" + st[0] + ") and amount",
+        strong: false
+      };
+      if (hit && (!best || hit.r > best.r)) best = {
+        r: hit.r,
+        a: a,
+        b: b,
+        what: hit.what,
+        strong: hit.strong
+      };
+    };
+    for (var b = a + 1; b < F.length; b++) {
+      _loop(b);
+    }
+  }
+  if (best) return {
+    kind: "same",
+    text: "The " + ord[best.a] + " and " + ord[best.b] + " receipts show the same " + best.what + ". This is " + (best.strong ? "very likely" : "likely") + " a duplicate."
+  };
+  if (F.every(function (f) {
+    return f.inv.length;
+  })) return {
+    kind: "diff",
+    text: "The invoice numbers are all different (" + F.map(function (f) {
+      return f.inv[0];
+    }).join(", ") + "). These are probably separate purchases."
+  };
+  if (F.every(function (f) {
+    return f.tm.length;
+  })) return {
+    kind: "diff",
+    text: "The times are all different (" + F.map(function (f) {
+      return f.tm[0];
+    }).join(", ") + "). These are probably separate purchases."
+  };
+  return {
+    kind: "unknown",
+    text: "Could not find an invoice number or a time on every receipt. Open them and compare by eye."
+  };
+}
 function expDupes(exps, ok) {
   var nv = function nv(v) {
     return String(v || "").toLowerCase().replace(/[^a-z0-9]/g, "");
@@ -8231,7 +8460,113 @@ function DupGroups(_ref) {
     exps = _ref.exps,
     onOpen = _ref.onOpen,
     onKeep = _ref.onKeep,
-    onOk = _ref.onOk;
+    onOk = _ref.onOk,
+    onView = _ref.onView;
+  var _useState = useState({}),
+    _useState2 = _slicedToArray(_useState, 2),
+    cmp = _useState2[0],
+    setCmp = _useState2[1];
+  var setC = function setC(k, v) {
+    return setCmp(function (c) {
+      var n = Object.assign({}, c);
+      n[k] = v;
+      return n;
+    });
+  };
+  var compare = function () {
+    var _compare = _asyncToGenerator(_regenerator().m(function _callee(g, rows) {
+      var withR, w, _T, facts, i, blob, r, _t, _t2;
+      return _regenerator().w(function (_context) {
+        while (1) switch (_context.p = _context.n) {
+          case 0:
+            withR = rows.filter(function (e) {
+              return e.receipt;
+            });
+            w = null;
+            setC(g.key, {
+              busy: true,
+              msg: "Loading the text reader (first time only)…"
+            });
+            _context.p = 1;
+            _context.n = 2;
+            return rcLoadTess();
+          case 2:
+            _T = _context.v;
+            _context.n = 3;
+            return _T.createWorker("eng", 1, Object.assign({}, window.__tessCfg || {}));
+          case 3:
+            w = _context.v;
+            facts = [];
+            i = 0;
+          case 4:
+            if (!(i < withR.length)) {
+              _context.n = 9;
+              break;
+            }
+            setC(g.key, {
+              busy: true,
+              msg: "Reading receipt " + (i + 1) + " of " + withR.length + "…"
+            });
+            _context.n = 5;
+            return fetch(withR[i].receipt);
+          case 5:
+            _context.n = 6;
+            return _context.v.blob();
+          case 6:
+            blob = _context.v;
+            _context.n = 7;
+            return w.recognize(blob);
+          case 7:
+            r = _context.v;
+            facts.push({
+              id: withR[i].id,
+              f: rcFacts(r.data.text)
+            });
+          case 8:
+            i++;
+            _context.n = 4;
+            break;
+          case 9:
+            setC(g.key, {
+              res: {
+                facts: facts,
+                verdict: facts.length > 1 ? rcCompare(facts.map(function (x) {
+                  return x.f;
+                })) : null
+              }
+            });
+            _context.n = 11;
+            break;
+          case 10:
+            _context.p = 10;
+            _t = _context.v;
+            setC(g.key, {
+              err: "Could not read the receipts: " + (_t && _t.message ? _t.message : "unknown error")
+            });
+          case 11:
+            _context.p = 11;
+            if (!w) {
+              _context.n = 12;
+              break;
+            }
+            _context.n = 12;
+            return w.terminate();
+          case 12:
+            _context.n = 14;
+            break;
+          case 13:
+            _context.p = 13;
+            _t2 = _context.v;
+          case 14:
+            return _context.a(2);
+        }
+      }, _callee, null, [[11, 13], [1, 10]]);
+    }));
+    function compare(_x, _x2) {
+      return _compare.apply(this, arguments);
+    }
+    return compare;
+  }();
   if (!groups.length) return React.createElement(Empty, {
     icon: "receipt",
     title: "No duplicates found",
@@ -8241,6 +8576,9 @@ function DupGroups(_ref) {
   exps.forEach(function (e) {
     by[e.id] = e;
   });
+  var factLine = function factLine(f) {
+    return (f.inv.length ? "Number: " + f.inv.slice(0, 2).join(", ") : "No invoice number found") + " · " + (f.tm.length ? "Time: " + f.tm.slice(0, 2).join(", ") : "No time found") + (f.tot.length ? " · Total: " + f.tot[f.tot.length - 1] : "");
+  };
   return React.createElement("div", {
     style: {
       display: "grid",
@@ -8252,10 +8590,14 @@ function DupGroups(_ref) {
       color: T.dim,
       lineHeight: 1.5
     }
-  }, "Each box holds expenses with the same amount on the same or nearby days. Tap ", React.createElement("b", null, "Keep this one"), " on the entry you want and the others are deleted. If they are really separate purchases, tap ", React.createElement("b", null, "Not duplicates"), "."), groups.map(function (g) {
+  }, "Each box holds expenses with the same amount on the same or nearby days. Tap a receipt picture to enlarge it. If two entries have receipts, ", React.createElement("b", null, "Read the receipts"), " looks for matching invoice numbers or time stamps. Tap ", React.createElement("b", null, "Keep this one"), " on the entry you want and the others are deleted, or ", React.createElement("b", null, "Not duplicates"), " if they are separate purchases."), groups.map(function (g) {
     var rows = g.ids.map(function (id) {
-      return by[id];
-    }).filter(Boolean);
+        return by[id];
+      }).filter(Boolean),
+      nR = rows.filter(function (e) {
+        return e.receipt;
+      }).length,
+      c = cmp[g.key] || {};
     return React.createElement(Card, {
       key: g.key,
       "data-dupgroup": true,
@@ -8292,38 +8634,47 @@ function DupGroups(_ref) {
           padding: "8px 0"
         }
       }, React.createElement("div", {
-        onClick: function onClick() {
-          return onOpen(e);
-        },
         style: {
-          cursor: "pointer",
           display: "flex",
           gap: 10,
           alignItems: "center"
         }
       }, e.receipt ? React.createElement("img", {
+        "data-dupimg": true,
         src: e.receipt,
-        alt: "",
+        alt: "Receipt",
+        title: "Tap to enlarge",
+        onClick: function onClick() {
+          return onView({
+            src: e.receipt,
+            title: (e.vendor || e.category) + " · " + fmtDate(e.date)
+          });
+        },
         style: {
-          width: 38,
-          height: 38,
+          width: 56,
+          height: 56,
           borderRadius: 6,
           objectFit: "cover",
           border: "1px solid ".concat(T.line),
-          flexShrink: 0
+          flexShrink: 0,
+          cursor: "zoom-in"
         }
       }) : React.createElement("div", {
         style: {
-          width: 38,
-          height: 38,
+          width: 56,
+          height: 56,
           borderRadius: 6,
           border: "1px dashed ".concat(T.line2),
           flexShrink: 0
         }
       }), React.createElement("div", {
+        onClick: function onClick() {
+          return onOpen(e);
+        },
         style: {
           minWidth: 0,
-          flex: 1
+          flex: 1,
+          cursor: "pointer"
         }
       }, React.createElement("div", {
         style: {
@@ -8339,7 +8690,18 @@ function DupGroups(_ref) {
           fontSize: 12,
           color: T.dim
         }
-      }, fmtDate(e.date), " \xB7 ", e.sub ? expMain(e) + " › " + e.sub : expMain(e), e.account ? " · " + e.account : "", e.receipt ? " · Has receipt" : " · No receipt", e.imported ? " · " + (e.imported === "freshbooks" ? "From FreshBooks" : e.imported === "bank" ? "From bank statement" : "From photo") : ""))), React.createElement("div", {
+      }, fmtDate(e.date), " \xB7 ", e.sub ? expMain(e) + " › " + e.sub : expMain(e), e.account ? " · " + e.account : "", e.receipt ? " · Has receipt" : " · No receipt", e.imported ? " · " + (e.imported === "freshbooks" ? "From FreshBooks" : e.imported === "bank" ? "From bank statement" : "From photo") : ""))), c.res && c.res.facts.filter(function (x) {
+        return x.id === e.id;
+      }).map(function (x) {
+        return React.createElement("div", {
+          key: x.id,
+          style: {
+            fontSize: 12,
+            color: T.mid,
+            marginTop: 6
+          }
+        }, factLine(x.f));
+      }), React.createElement("div", {
         style: {
           display: "flex",
           gap: 8,
@@ -8361,7 +8723,42 @@ function DupGroups(_ref) {
           flex: 1
         }
       }, "Open")));
-    }), React.createElement(Btn, {
+    }), nR > 0 && !c.res && React.createElement(Btn, {
+      "data-dupread": true,
+      disabled: !!c.busy,
+      onClick: function onClick() {
+        return compare(g, rows);
+      },
+      style: {
+        width: "100%",
+        marginTop: 6
+      }
+    }, c.busy ? c.msg : nR > 1 ? "Read the receipts and compare" : "Read the receipt"), c.err && React.createElement("div", {
+      style: {
+        fontSize: 12,
+        color: T.red,
+        marginTop: 6
+      }
+    }, c.err), c.res && c.res.verdict && React.createElement("div", {
+      "data-dupverdict": true,
+      style: {
+        marginTop: 8,
+        padding: "9px 12px",
+        borderRadius: 8,
+        fontSize: 13,
+        lineHeight: 1.45,
+        fontWeight: 600,
+        background: c.res.verdict.kind === "same" ? "rgba(251,191,36,0.10)" : "transparent",
+        border: "1px solid ".concat(c.res.verdict.kind === "same" ? T.amber : c.res.verdict.kind === "diff" ? T.green : T.line2),
+        color: c.res.verdict.kind === "same" ? T.amber : c.res.verdict.kind === "diff" ? T.green : T.mid
+      }
+    }, c.res.verdict.text), nR === 0 && React.createElement("div", {
+      style: {
+        fontSize: 12,
+        color: T.dim,
+        marginTop: 6
+      }
+    }, "None of these has a receipt photo, so there is nothing to read. Compare the entries by their vendor and date."), React.createElement(Btn, {
       "data-dupok": true,
       onClick: function onClick() {
         return onOk(g);
@@ -8373,6 +8770,18 @@ function DupGroups(_ref) {
     }, "Not duplicates"));
   }));
 }
+var _excluded = ["isNew"];
+
+
+
+
+
+
+
+
+
+
+
 var _excluded = ["isNew"];
 
 
@@ -8427,12 +8836,16 @@ function Expenses(_ref) {
     setDup = _useState16[1];
   var _useState17 = useState(null),
     _useState18 = _slicedToArray(_useState17, 2),
-    keep = _useState18[0],
-    setKeep = _useState18[1];
-  var _useState19 = useState(false),
+    view = _useState18[0],
+    setView = _useState18[1];
+  var _useState19 = useState(null),
     _useState20 = _slicedToArray(_useState19, 2),
-    subOpen = _useState20[0],
-    setSubOpen = _useState20[1];
+    keep = _useState20[0],
+    setKeep = _useState20[1];
+  var _useState21 = useState(false),
+    _useState22 = _slicedToArray(_useState21, 2),
+    subOpen = _useState22[0],
+    setSubOpen = _useState22[1];
   var accts = data.settings.payAccounts || PAY_ACCTS;
   var anyAcc = data.expenses.some(function (e) {
     return e.account;
@@ -8657,6 +9070,7 @@ function Expenses(_ref) {
     onOpen: function onOpen(x) {
       return setEdit(x);
     },
+    onView: setView,
     onKeep: function onKeep(g, id) {
       return setKeep({
         g: g,
@@ -8701,6 +9115,15 @@ function Expenses(_ref) {
     }, e.receipt ? React.createElement("img", {
       src: e.receipt,
       alt: "",
+      onClick: function onClick(ev) {
+        if (!ro) {
+          ev.stopPropagation();
+          setView({
+            src: e.receipt,
+            title: (e.vendor || e.category) + " · " + fmtDate(e.date)
+          });
+        }
+      },
       style: {
         width: 42,
         height: 42,
@@ -8784,6 +9207,12 @@ function Expenses(_ref) {
       setEdit(null);
     },
     defaultRate: data.settings.taxRate
+  }), view && React.createElement(ReceiptViewer, {
+    src: view.src,
+    title: view.title,
+    onClose: function onClose() {
+      return setView(null);
+    }
   }), keep && React.createElement(Confirm, {
     msg: "Keep this one and delete the other " + (keep.g.ids.length - 1) + "? Any receipt, account or note that only the others have is copied onto it first.",
     label: "Keep this one",
@@ -8817,6 +9246,16 @@ function Expenses(_ref) {
     }
   }));
 }
+function ownKeys(e, r) { var t = Object.keys(e); if (Object.getOwnPropertySymbols) { var o = Object.getOwnPropertySymbols(e); r && (o = o.filter(function (r) { return Object.getOwnPropertyDescriptor(e, r).enumerable; })), t.push.apply(t, o); } return t; }
+
+
+
+
+
+
+
+
+
 function ownKeys(e, r) { var t = Object.keys(e); if (Object.getOwnPropertySymbols) { var o = Object.getOwnPropertySymbols(e); r && (o = o.filter(function (r) { return Object.getOwnPropertyDescriptor(e, r).enumerable; })), t.push.apply(t, o); } return t; }
 
 
@@ -8914,7 +9353,11 @@ function ExpenseEditor(_ref) {
     _useState9 = useState(""),
     _useState0 = _slicedToArray(_useState9, 2),
     newName = _useState0[0],
-    setNewName = _useState0[1];
+    setNewName = _useState0[1],
+    _useState1 = useState(false),
+    _useState10 = _slicedToArray(_useState1, 2),
+    zoom = _useState10[0],
+    setZoom = _useState10[1];
   var applyType = function applyType(m, sb) {
     return setF(function (p) {
       var cat = catFor(m, sb, p.category);
@@ -8926,14 +9369,14 @@ function ExpenseEditor(_ref) {
       });
     });
   };
-  var _useState1 = useState(null),
-    _useState10 = _slicedToArray(_useState1, 2),
-    pics = _useState10[0],
-    setPics = _useState10[1];
-  var _useState11 = useState(true),
+  var _useState11 = useState(null),
     _useState12 = _slicedToArray(_useState11, 2),
-    useCrop = _useState12[0],
-    setUseCrop = _useState12[1];
+    pics = _useState12[0],
+    setPics = _useState12[1];
+  var _useState13 = useState(true),
+    _useState14 = _slicedToArray(_useState13, 2),
+    useCrop = _useState14[0],
+    setUseCrop = _useState14[1];
   var store = function () {
     var _store = _asyncToGenerator(_regenerator().m(function _callee(data) {
       var url;
@@ -9267,15 +9710,27 @@ function ExpenseEditor(_ref) {
       position: "relative"
     }
   }, React.createElement("img", {
+    "data-expimg": true,
     src: f.receipt,
     alt: "Receipt",
+    title: "Tap to enlarge",
+    onClick: function onClick() {
+      return setZoom(true);
+    },
     style: {
       width: "100%",
       maxHeight: 280,
       objectFit: "contain",
       background: "#000",
       borderRadius: 8,
-      border: "1px solid ".concat(T.line)
+      border: "1px solid ".concat(T.line),
+      cursor: "zoom-in"
+    }
+  }), zoom && React.createElement(ReceiptViewer, {
+    src: f.receipt,
+    title: f.vendor || "Receipt",
+    onClose: function onClose() {
+      return setZoom(false);
     }
   }), React.createElement("div", {
     style: {
