@@ -2787,12 +2787,18 @@ var H = function H(_ref14) {
     }
   }, sub)), right);
 };
-var Chips = function Chips(_ref15) {
-  var value = _ref15.value,
-    onChange = _ref15.onChange,
-    options = _ref15.options;
-  return /*#__PURE__*/React.createElement("div", {
-    style: {
+var Chips = function Chips(_ref) {
+  var value = _ref.value,
+    onChange = _ref.onChange,
+    options = _ref.options,
+    wrap = _ref.wrap;
+  return React.createElement("div", {
+    style: wrap ? {
+      display: "flex",
+      flexWrap: "wrap",
+      gap: 6,
+      marginBottom: 14
+    } : {
       display: "flex",
       gap: 6,
       overflowX: "auto",
@@ -2800,13 +2806,13 @@ var Chips = function Chips(_ref15) {
       marginBottom: 12
     }
   }, options.map(function (o) {
-    var _o$v3, _o$v4, _o$l2;
-    var a = value === ((_o$v3 = o.v) !== null && _o$v3 !== void 0 ? _o$v3 : o);
-    return /*#__PURE__*/React.createElement("button", {
-      key: (_o$v4 = o.v) !== null && _o$v4 !== void 0 ? _o$v4 : o,
+    var _o$v, _o$v2, _o$l;
+    var a = value === ((_o$v = o.v) !== null && _o$v !== void 0 ? _o$v : o);
+    return React.createElement("button", {
+      key: (_o$v2 = o.v) !== null && _o$v2 !== void 0 ? _o$v2 : o,
       onClick: function onClick() {
-        var _o$v5;
-        return onChange((_o$v5 = o.v) !== null && _o$v5 !== void 0 ? _o$v5 : o);
+        var _o$v3;
+        return onChange((_o$v3 = o.v) !== null && _o$v3 !== void 0 ? _o$v3 : o);
       },
       style: {
         background: a ? "rgba(120,180,60,0.16)" : "transparent",
@@ -2820,7 +2826,7 @@ var Chips = function Chips(_ref15) {
         fontFamily: "inherit",
         whiteSpace: "nowrap"
       }
-    }, (_o$l2 = o.l) !== null && _o$l2 !== void 0 ? _o$l2 : o);
+    }, (_o$l = o.l) !== null && _o$l !== void 0 ? _o$l : o);
   }));
 };
 
@@ -8142,6 +8148,26 @@ var _excluded = ["isNew"];
 
 
 
+function expMatch(e, q) {
+  var t = String(q || "").toLowerCase().split(/\s+/).filter(Boolean);
+  if (!t.length) return true;
+  var hay = [e.vendor, e.notes, e.category, expMain(e), e.sub, e.account, e.method, e.date, fmtDate(e.date), String(e.amount), money(e.amount)].join(" ").toLowerCase();
+  return t.every(function (w) {
+    return hay.indexOf(w) >= 0;
+  });
+}
+var _excluded = ["isNew"];
+
+
+
+
+
+
+
+
+
+
+
 function Expenses(_ref) {
   var data = _ref.data,
     save = _ref.save,
@@ -8174,10 +8200,14 @@ function Expenses(_ref) {
     _useState12 = _slicedToArray(_useState11, 2),
     mn = _useState12[0],
     setMn = _useState12[1];
-  var _useState13 = useState(false),
+  var _useState13 = useState(""),
     _useState14 = _slicedToArray(_useState13, 2),
-    subOpen = _useState14[0],
-    setSubOpen = _useState14[1];
+    q = _useState14[0],
+    setQ = _useState14[1];
+  var _useState15 = useState(false),
+    _useState16 = _slicedToArray(_useState15, 2),
+    subOpen = _useState16[0],
+    setSubOpen = _useState16[1];
   var accts = data.settings.payAccounts || PAY_ACCTS;
   var anyAcc = data.expenses.some(function (e) {
     return e.account;
@@ -8194,7 +8224,7 @@ function Expenses(_ref) {
     return e.sub;
   }))).sort();
   var list = data.expenses.filter(function (e) {
-    return (mn === "All" || expMain(e) === mn) && (sn === "All" || (e.sub || "") === sn) && (acc === "All" || (e.account || "") === acc) && (per === "all" || inRange(e.date, range));
+    return (mn === "All" || expMain(e) === mn) && (sn === "All" || (e.sub || "") === sn) && (acc === "All" || (e.account || "") === acc) && (per === "all" || q.trim() || inRange(e.date, range)) && expMatch(e, q);
   }).sort(function (a, b) {
     return (b.date || "").localeCompare(a.date || "") || b.id - a.id;
   });
@@ -8241,7 +8271,48 @@ function Expenses(_ref) {
       size: 16,
       sw: 2.4
     }), " Add"))
-  }), React.createElement(Chips, {
+  }), React.createElement("div", {
+    style: {
+      position: "relative",
+      marginBottom: 12
+    }
+  }, React.createElement("input", {
+    "data-expsearch": true,
+    type: "search",
+    value: q,
+    onChange: function onChange(ev) {
+      return setQ(ev.target.value);
+    },
+    placeholder: "Search all expenses: vendor, note, amount, type\u2026",
+    style: Object.assign({}, inputStyle, {
+      paddingRight: q ? 40 : 12
+    })
+  }), q && React.createElement("button", {
+    type: "button",
+    "aria-label": "Clear search",
+    onClick: function onClick() {
+      return setQ("");
+    },
+    style: {
+      position: "absolute",
+      right: 6,
+      top: 6,
+      width: 32,
+      height: 32,
+      border: "none",
+      background: "none",
+      color: T.dim,
+      fontSize: 20,
+      cursor: "pointer"
+    }
+  }, "\xD7")), q.trim() && React.createElement("div", {
+    style: {
+      fontSize: 12,
+      color: T.dim,
+      margin: "-4px 0 10px"
+    }
+  }, "Searching all dates \xB7 ", list.length, " match", list.length === 1 ? "" : "es"), React.createElement(Chips, {
+    wrap: true,
     value: per,
     onChange: setPer,
     options: [{
@@ -8269,6 +8340,7 @@ function Expenses(_ref) {
       margin: "0 0 4px"
     }
   }, "TYPE"), React.createElement(Chips, {
+    wrap: true,
     value: mn,
     onChange: function onChange(v) {
       setMn(v);
@@ -8276,16 +8348,26 @@ function Expenses(_ref) {
     },
     options: ["All"].concat(mainsUsed)
   }), mn !== "All" && subsUsed.length > 0 && React.createElement(Chips, {
+    wrap: true,
     value: sn,
     onChange: setSn,
     options: ["All"].concat(subsUsed)
-  }), anyAcc && React.createElement(Chips, {
+  }), anyAcc && React.createElement(React.Fragment, null, React.createElement("div", {
+    style: {
+      fontSize: 11,
+      fontWeight: 700,
+      color: T.dim,
+      letterSpacing: "0.06em",
+      margin: "0 0 4px"
+    }
+  }, "PAID FROM"), React.createElement(Chips, {
+    wrap: true,
     value: acc,
     onChange: setAcc,
     options: ["All"].concat(accts.map(function (a) {
       return a.name;
     }))
-  }), list.length === 0 ? React.createElement(Empty, {
+  })), list.length === 0 ? React.createElement(Empty, {
     icon: "receipt",
     title: "No expenses",
     sub: "Log fuel, supplies and other costs with a receipt photo."
