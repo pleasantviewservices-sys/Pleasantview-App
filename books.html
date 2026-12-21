@@ -1664,6 +1664,79 @@ var PAY_ACCTS = [{
 }];
 var EXP_CATS = ["Fuel", "Vehicle & repairs", "Vehicle lease", "Vehicle financing (interest)", "Vehicle insurance", "Equipment & tools", "Materials & supplies", "Subcontractors", "Wages", "Insurance", "Yard / storage rental", "Clothing & uniforms", "Advertising", "Office & software", "Phone & internet", "Meals", "Licences & fees", "Other"];
 var NO_HST_CATS = ["Vehicle financing (interest)", "Vehicle insurance", "Insurance", "Wages"]; // no HST charged on these
+var EXP_MAINS = ["Auto", "Office", "Contractors", "Supplies", "Rent or Lease", "Utilities", "Meals & Entertainment", "Advertising", "Professional Services", "Travel", "Other", "Personal", "Uncategorized"];
+var EXP_SUBS = {
+  "Auto": ["Gas", "Mileage", "Repairs", "Vehicle Insurance", "Vehicle Licensing", "Vehicle Loan Payment"],
+  "Office": ["Hardware", "Office Supplies", "Packaging", "Postage", "Printing", "Shipping & Couriers", "Software", "Stationery"],
+  "Rent or Lease": ["Equipment", "Machinery", "Office Space", "Vehicles", "Yard Lease"],
+  "Utilities": ["Gas & Electrical", "Phone"],
+  "Meals & Entertainment": ["Entertainment", "Restaurants/Dining"],
+  "Professional Services": ["Accounting", "Legal Fees"],
+  "Travel": ["Airfare", "Hotel/Lodging/Accommodation", "Taxi & Parking"],
+  "Other": ["Bank Fees", "Business Insurance", "Clothing", "Commissions", "Depreciation", "Dumping", "Equipment", "Interest - Mortgage", "Interest - Other", "Online Services", "Reference Materials", "Repairs & Maintenance", "Subscriptions/Dues/Memberships", "Taxes & Licenses", "Wages"]
+};
+var FB_MAIN = {
+  "car & truck expenses": "Auto",
+  "office expenses & postage": "Office",
+  "contractors": "Contractors",
+  "supplies": "Supplies",
+  "rent or lease": "Rent or Lease",
+  "utilities": "Utilities",
+  "meals & entertainment": "Meals & Entertainment",
+  "advertising": "Advertising",
+  "professional services": "Professional Services",
+  "travel": "Travel",
+  "other expenses": "Other",
+  "personal": "Personal",
+  "uncategorized expenses": "Uncategorized"
+};
+var CAT_MAIN = {
+  "Fuel": "Auto",
+  "Vehicle & repairs": "Auto",
+  "Vehicle lease": "Auto",
+  "Vehicle financing (interest)": "Auto",
+  "Vehicle insurance": "Auto",
+  "Equipment & tools": "Supplies",
+  "Materials & supplies": "Supplies",
+  "Subcontractors": "Contractors",
+  "Wages": "Other",
+  "Insurance": "Other",
+  "Yard / storage rental": "Rent or Lease",
+  "Clothing & uniforms": "Other",
+  "Advertising": "Advertising",
+  "Office & software": "Office",
+  "Phone & internet": "Utilities",
+  "Meals": "Meals & Entertainment",
+  "Licences & fees": "Other",
+  "Other": "Other"
+};
+function expMain(e) {
+  return e && e.main || CAT_MAIN[e && e.category] || "Other";
+}
+function subsAll(main, st) {
+  return (EXP_SUBS[main] || []).concat(((st || {}).customSubs || {})[main] || []);
+}
+function subList(main, st, cur) {
+  var hid = (st || {}).hiddenSubs || [];
+  var out = subsAll(main, st).filter(function (x) {
+    return hid.indexOf(main + "|" + x) < 0;
+  });
+  if (cur && out.indexOf(cur) < 0) out.push(cur);
+  return out;
+}
+function fbMainSub(parent, sub) {
+  var p = String(parent || "").trim();
+  if (!p) return {
+    main: "",
+    sub: ""
+  };
+  var s = String(sub || "").trim();
+  if (/\(general\)$/i.test(s)) s = "";
+  return {
+    main: FB_MAIN[p.toLowerCase()] || "Other",
+    sub: s
+  };
+}
 var CAT_HINTS = {
   "Vehicle lease": "Only the business-use share is deductible, and the CRA caps the monthly lease amount for passenger vehicles. Keep a mileage log.",
   "Vehicle financing (interest)": "Enter only the interest portion of the payment. The principal is not an expense. Interest carries no HST. Business-use share only.",
@@ -7804,6 +7877,229 @@ var _excluded = ["isNew"];
 
 
 
+function SubCatManager(_ref) {
+  var data = _ref.data,
+    save = _ref.save,
+    onClose = _ref.onClose;
+  var st = data.settings || {};
+  var hid = st.hiddenSubs || [],
+    cus = st.customSubs || {};
+  var _useState = useState({}),
+    _useState2 = _slicedToArray(_useState, 2),
+    nw = _useState2[0],
+    setNw = _useState2[1];
+  var _useState3 = useState({}),
+    _useState4 = _slicedToArray(_useState3, 2),
+    open = _useState4[0],
+    setOpen = _useState4[1];
+  var used = {};
+  data.expenses.forEach(function (e) {
+    if (e.sub) {
+      var k = expMain(e) + "|" + e.sub;
+      used[k] = (used[k] || 0) + 1;
+    }
+  });
+  var put = function put(patch) {
+    return save("settings", Object.assign({}, data.settings, patch));
+  };
+  var toggle = function toggle(k) {
+    return put({
+      hiddenSubs: hid.indexOf(k) >= 0 ? hid.filter(function (x) {
+        return x !== k;
+      }) : hid.concat([k])
+    });
+  };
+  var hideUnused = function hideUnused() {
+    var h = hid.slice();
+    EXP_MAINS.forEach(function (m) {
+      return subsAll(m, st).forEach(function (x) {
+        var k = m + "|" + x;
+        if (!used[k] && h.indexOf(k) < 0) h.push(k);
+      });
+    });
+    put({
+      hiddenSubs: h
+    });
+  };
+  var addSub = function addSub(m) {
+    var v = String(nw[m] || "").trim();
+    if (!v || subsAll(m, st).indexOf(v) >= 0) return;
+    var c = Object.assign({}, cus);
+    c[m] = (c[m] || []).concat([v]);
+    put({
+      customSubs: c,
+      hiddenSubs: hid.filter(function (x) {
+        return x !== m + "|" + v;
+      })
+    });
+    setNw(function (n) {
+      var q = Object.assign({}, n);
+      q[m] = "";
+      return q;
+    });
+  };
+  var nHid = hid.length;
+  return React.createElement(Sheet, {
+    title: "Sub-categories",
+    onClose: onClose,
+    footer: React.createElement(Btn, {
+      kind: "primary",
+      onClick: onClose,
+      style: {
+        flex: 1
+      }
+    }, "Done")
+  }, React.createElement("div", {
+    style: {
+      fontSize: 13,
+      color: T.dim,
+      lineHeight: 1.5,
+      marginBottom: 12
+    }
+  }, "Untick the sub-categories you do not use and they disappear from the expense form. Expenses that already use one keep it. Tap a type to see its list."), React.createElement("div", {
+    style: {
+      display: "flex",
+      gap: 8,
+      marginBottom: 12
+    }
+  }, React.createElement(Btn, {
+    "data-subhide": true,
+    onClick: hideUnused,
+    style: {
+      flex: 1
+    }
+  }, "Hide the ones I have not used"), React.createElement(Btn, {
+    "data-suball": true,
+    disabled: !nHid,
+    onClick: function onClick() {
+      return put({
+        hiddenSubs: []
+      });
+    },
+    style: {
+      flex: 1,
+      opacity: nHid ? 1 : 0.5
+    }
+  }, "Show all")), EXP_MAINS.map(function (m) {
+    var all = subsAll(m, st),
+      shown = all.filter(function (x) {
+        return hid.indexOf(m + "|" + x) < 0;
+      }).length,
+      isO = !!open[m];
+    return React.createElement("div", {
+      key: m,
+      "data-submain": m,
+      style: {
+        borderTop: "1px solid ".concat(T.line),
+        padding: "8px 0"
+      }
+    }, React.createElement("button", {
+      type: "button",
+      onClick: function onClick() {
+        return setOpen(function (o) {
+          var q = Object.assign({}, o);
+          q[m] = !o[m];
+          return q;
+        });
+      },
+      style: {
+        width: "100%",
+        display: "flex",
+        justifyContent: "space-between",
+        alignItems: "center",
+        background: "none",
+        border: "none",
+        cursor: "pointer",
+        fontFamily: "inherit",
+        padding: "6px 0",
+        color: T.text,
+        fontSize: 15,
+        fontWeight: 700,
+        textAlign: "left"
+      }
+    }, React.createElement("span", null, m), React.createElement("span", {
+      style: {
+        fontSize: 12,
+        color: T.dim,
+        fontWeight: 600
+      }
+    }, all.length ? shown + " of " + all.length + " shown" : "no sub-categories", " ", isO ? "▴" : "▾")), isO && React.createElement("div", {
+      style: {
+        paddingTop: 4
+      }
+    }, all.map(function (x) {
+      var k = m + "|" + x,
+        on = hid.indexOf(k) < 0;
+      return React.createElement("label", {
+        key: x,
+        style: {
+          display: "flex",
+          gap: 10,
+          alignItems: "center",
+          padding: "7px 2px",
+          fontSize: 14,
+          color: on ? T.text : T.faint,
+          cursor: "pointer"
+        }
+      }, React.createElement("input", {
+        "data-subchk": k,
+        type: "checkbox",
+        checked: on,
+        onChange: function onChange() {
+          return toggle(k);
+        }
+      }), React.createElement("span", {
+        style: {
+          flex: 1
+        }
+      }, x), used[k] ? React.createElement("span", {
+        style: {
+          fontSize: 12,
+          color: T.dim
+        }
+      }, used[k], " expense", used[k] === 1 ? "" : "s") : null);
+    }), React.createElement("div", {
+      style: {
+        display: "flex",
+        gap: 8,
+        marginTop: 6
+      }
+    }, React.createElement("input", {
+      "data-subnew": m,
+      value: nw[m] || "",
+      onChange: function onChange(ev) {
+        var v = ev.target.value;
+        setNw(function (n) {
+          var q = Object.assign({}, n);
+          q[m] = v;
+          return q;
+        });
+      },
+      placeholder: "Add a sub-category to " + m,
+      style: Object.assign({}, inputStyle, {
+        flex: 1,
+        minWidth: 0
+      })
+    }), React.createElement(Btn, {
+      "data-subadd": m,
+      onClick: function onClick() {
+        return addSub(m);
+      }
+    }, "Add"))));
+  }));
+}
+var _excluded = ["isNew"];
+
+
+
+
+
+
+
+
+
+
+
 function Expenses(_ref) {
   var data = _ref.data,
     save = _ref.save,
@@ -7832,13 +8128,26 @@ function Expenses(_ref) {
     _useState10 = _slicedToArray(_useState1, 2),
     acc = _useState10[0],
     setAcc = _useState10[1];
+  var _useState11 = useState("All"),
+    _useState12 = _slicedToArray(_useState11, 2),
+    mn = _useState12[0],
+    setMn = _useState12[1];
+  var _useState13 = useState(false),
+    _useState14 = _slicedToArray(_useState13, 2),
+    subOpen = _useState14[0],
+    setSubOpen = _useState14[1];
   var accts = data.settings.payAccounts || PAY_ACCTS;
   var anyAcc = data.expenses.some(function (e) {
     return e.account;
   });
   var range = periodRange(per);
+  var mainsUsed = EXP_MAINS.filter(function (m) {
+    return data.expenses.some(function (e) {
+      return expMain(e) === m;
+    });
+  });
   var list = data.expenses.filter(function (e) {
-    return (cat === "All" || e.category === cat) && (acc === "All" || (e.account || "") === acc) && (per === "all" || inRange(e.date, range));
+    return (cat === "All" || e.category === cat) && (mn === "All" || expMain(e) === mn) && (acc === "All" || (e.account || "") === acc) && (per === "all" || inRange(e.date, range));
   }).sort(function (a, b) {
     return (b.date || "").localeCompare(a.date || "") || b.id - a.id;
   });
@@ -7904,7 +8213,27 @@ function Expenses(_ref) {
       v: "all",
       l: "All"
     }]
-  }), React.createElement(Chips, {
+  }), React.createElement("div", {
+    style: {
+      fontSize: 11,
+      fontWeight: 700,
+      color: T.dim,
+      letterSpacing: "0.06em",
+      margin: "0 0 4px"
+    }
+  }, "TYPE"), React.createElement(Chips, {
+    value: mn,
+    onChange: setMn,
+    options: ["All"].concat(mainsUsed)
+  }), React.createElement("div", {
+    style: {
+      fontSize: 11,
+      fontWeight: 700,
+      color: T.dim,
+      letterSpacing: "0.06em",
+      margin: "0 0 4px"
+    }
+  }, "CATEGORY"), React.createElement(Chips, {
     value: cat,
     onChange: setCat,
     options: ["All"].concat(_toConsumableArray(EXP_CATS))
@@ -7988,7 +8317,7 @@ function Expenses(_ref) {
         fontSize: 12,
         color: T.dim
       }
-    }, e.category, " \xB7 ", fmtDate(e.date), e.account ? " · " + e.account : "", e.bill ? (parseFloat(e.amount) || 0) - (e.payments || []).reduce(function (t, p) {
+    }, e.sub ? expMain(e) + " › " + e.sub : e.main && e.main !== CAT_MAIN[e.category] ? e.main : e.category, " \xB7 ", fmtDate(e.date), e.account ? " · " + e.account : "", e.bill ? (parseFloat(e.amount) || 0) - (e.payments || []).reduce(function (t, p) {
       return t + (parseFloat(p.amount) || 0);
     }, 0) > 0.005 ? " · Unpaid bill" : " · Bill paid" : ""))), React.createElement("div", {
       style: {
@@ -7999,6 +8328,10 @@ function Expenses(_ref) {
       }
     }, money(e.amount)));
   })), edit && React.createElement(ExpenseEditor, {
+    settings: data.settings,
+    onSubs: function onSubs() {
+      return setSubOpen(true);
+    },
     accts: accts,
     showBill: !!data.settings.showAccounting,
     e: edit,
@@ -8035,8 +8368,24 @@ function Expenses(_ref) {
     onClose: function onClose() {
       return setRcOpen(false);
     }
+  }), subOpen && React.createElement(SubCatManager, {
+    data: data,
+    save: save,
+    onClose: function onClose() {
+      return setSubOpen(false);
+    }
   }));
 }
+function ownKeys(e, r) { var t = Object.keys(e); if (Object.getOwnPropertySymbols) { var o = Object.getOwnPropertySymbols(e); r && (o = o.filter(function (r) { return Object.getOwnPropertyDescriptor(e, r).enumerable; })), t.push.apply(t, o); } return t; }
+
+
+
+
+
+
+
+
+
 function ownKeys(e, r) { var t = Object.keys(e); if (Object.getOwnPropertySymbols) { var o = Object.getOwnPropertySymbols(e); r && (o = o.filter(function (r) { return Object.getOwnPropertyDescriptor(e, r).enumerable; })), t.push.apply(t, o); } return t; }
 
 
@@ -8054,7 +8403,9 @@ function ExpenseEditor(_ref) {
     onDelete = _ref.onDelete,
     defaultRate = _ref.defaultRate,
     showBill = _ref.showBill,
-    accts = _ref.accts;
+    accts = _ref.accts,
+    settings = _ref.settings,
+    onSubs = _ref.onSubs;
   var _useState = useState(e),
     _useState2 = _slicedToArray(_useState, 2),
     f = _useState2[0],
@@ -8256,7 +8607,64 @@ function ExpenseEditor(_ref) {
     },
     placeholder: "0.00",
     hint: "Auto-filled from the total. Edit if the receipt shows a different amount."
-  })), CAT_HINTS[f.category] && React.createElement("div", {
+  })), function () {
+    var mv = f.main || expMain(f),
+      so = [{
+        v: "",
+        l: "None"
+      }].concat(subList(mv, settings, f.sub).map(function (x) {
+        return {
+          v: x,
+          l: x
+        };
+      }));
+    return React.createElement("div", {
+      style: {
+        display: "grid",
+        gridTemplateColumns: "minmax(0,1fr) minmax(0,1fr)",
+        gap: 10
+      }
+    }, React.createElement(Select, {
+      label: "Type",
+      "data-extype": true,
+      value: mv,
+      onChange: function onChange(ev) {
+        return setF(function (p) {
+          return Object.assign({}, p, {
+            main: ev.target.value,
+            sub: ""
+          });
+        });
+      },
+      options: EXP_MAINS
+    }), React.createElement(Select, {
+      label: "Sub-category",
+      "data-exsub": true,
+      value: f.sub || "",
+      onChange: function onChange(ev) {
+        return set("sub", ev.target.value);
+      },
+      options: so
+    }));
+  }(), onSubs && React.createElement("div", {
+    style: {
+      margin: "-6px 0 12px"
+    }
+  }, React.createElement("button", {
+    type: "button",
+    "data-subopen": true,
+    onClick: onSubs,
+    style: {
+      background: "none",
+      border: "none",
+      color: T.green,
+      fontSize: 12,
+      fontWeight: 700,
+      cursor: "pointer",
+      padding: 0,
+      fontFamily: "inherit"
+    }
+  }, "Show or hide sub-categories")), CAT_HINTS[f.category] && React.createElement("div", {
     style: {
       background: "rgba(251,191,36,0.07)",
       border: "1px solid rgba(251,191,36,0.25)",
@@ -9318,6 +9726,92 @@ function Reports(_ref) {
       return setVd(false);
     }
   }), function () {
+    if (!exps.length) return null;
+    var g = {};
+    exps.forEach(function (e) {
+      var m = expMain(e);
+      var o = g[m] = g[m] || {
+        n: 0,
+        t: 0,
+        s: {}
+      };
+      var v = parseFloat(e.amount) || 0;
+      o.n++;
+      o.t += v;
+      var sk = e.sub || "No sub-category";
+      o.s[sk] = (o.s[sk] || 0) + v;
+    });
+    var keys = Object.keys(g).sort(function (a, b) {
+      return g[b].t - g[a].t;
+    });
+    return React.createElement(Card, {
+      style: {
+        marginBottom: 16
+      },
+      "data-bytype": true
+    }, React.createElement("div", {
+      style: {
+        fontSize: 11,
+        fontWeight: 700,
+        color: T.dim,
+        textTransform: "uppercase",
+        letterSpacing: "0.06em",
+        marginBottom: 6
+      }
+    }, "Expenses by type"), keys.map(function (k) {
+      var sk = Object.keys(g[k].s).sort(function (a, b) {
+        return g[k].s[b] - g[k].s[a];
+      });
+      return React.createElement("div", {
+        key: k,
+        style: {
+          padding: "7px 0",
+          borderTop: "1px solid ".concat(T.line)
+        }
+      }, React.createElement("div", {
+        style: {
+          display: "flex",
+          justifyContent: "space-between",
+          gap: 10
+        }
+      }, React.createElement("div", {
+        style: {
+          color: T.text,
+          fontSize: 14,
+          fontWeight: 700
+        }
+      }, k, React.createElement("span", {
+        style: {
+          color: T.dim,
+          fontSize: 12,
+          fontWeight: 400
+        }
+      }, " \xB7 ", g[k].n, " expense", g[k].n === 1 ? "" : "s")), React.createElement("div", {
+        style: {
+          fontWeight: 700,
+          color: T.text,
+          fontVariantNumeric: "tabular-nums"
+        }
+      }, money(g[k].t))), (sk.length > 1 || sk[0] !== "No sub-category") && sk.map(function (x) {
+        return React.createElement("div", {
+          key: x,
+          style: {
+            display: "flex",
+            justifyContent: "space-between",
+            gap: 10,
+            fontSize: 12,
+            color: T.dim,
+            paddingLeft: 12,
+            paddingTop: 2
+          }
+        }, React.createElement("span", null, x), React.createElement("span", {
+          style: {
+            fontVariantNumeric: "tabular-nums"
+          }
+        }, money(g[k].s[x])));
+      }));
+    }));
+  }(), function () {
     if (!exps.some(function (e) {
       return e.account;
     })) return null;
@@ -9928,6 +10422,8 @@ function fbBuild(files, data, opt) {
       cCat = fbCol(_R3, ["category", "expense category", "account"]);
     var _cAmt = fbCol(_R3, ["total", "amount", "expense amount", "total amount"], ["tax"]),
       _cTax = fbCol(_R3, ["tax 1 amount", "tax amount", "tax1 amount", "taxes", "tax total", "hst", "tax"], ["rate", "name", "percent"]);
+    var cPar = fbCol(_R3, ["parent category"]),
+      cSub = fbCol(_R3, ["subcategory", "sub category", "sub-category"]);
     var cSrc = fbCol(_R3, ["source", "paid from", "payment source"]),
       _cNo = fbCol(_R3, ["notes", "note", "description"]),
       _cMe = fbCol(_R3, ["payment type", "paid with", "payment method", "method"]);
@@ -9948,12 +10444,18 @@ function fbBuild(files, data, opt) {
       var key = [date, fbNorm(vendor), total].join("|");
       var acct = cSrc ? fbAccount(fbGet(r, cSrc)) : "",
         acctMethod = acct === "Scotia Visa" ? "Credit card" : acct === "Business debit" ? "Debit" : "";
+      var ms = cPar ? fbMainSub(fbGet(r, cPar), cSub ? fbGet(r, cSub) : "") : {
+        main: "",
+        sub: ""
+      };
       if (seen[key] && seen[key].length) {
         var oid = seen[key].shift();
-        if (acct) out.patch.push({
+        if (acct || ms.main) out.patch.push({
           id: oid,
           account: acct,
-          method: acctMethod
+          method: acctMethod,
+          main: ms.main,
+          sub: ms.sub
         });
         out.counts.expSkip++;
         return;
@@ -9967,6 +10469,8 @@ function fbBuild(files, data, opt) {
         hst: tx ? r2(tx) : "",
         method: acctMethod || fbPayMethod(fbGet(r, _cMe)),
         account: acct || undefined,
+        main: ms.main || undefined,
+        sub: ms.sub || undefined,
         notes: fbGet(r, _cNo),
         receipt: null,
         imported: "freshbooks"
@@ -9982,6 +10486,16 @@ function fbBuild(files, data, opt) {
   }
   return out;
 }
+function ownKeys(e, r) { var t = Object.keys(e); if (Object.getOwnPropertySymbols) { var o = Object.getOwnPropertySymbols(e); r && (o = o.filter(function (r) { return Object.getOwnPropertyDescriptor(e, r).enumerable; })), t.push.apply(t, o); } return t; }
+
+
+
+
+
+
+
+
+
 function ownKeys(e, r) { var t = Object.keys(e); if (Object.getOwnPropertySymbols) { var o = Object.getOwnPropertySymbols(e); r && (o = o.filter(function (r) { return Object.getOwnPropertyDescriptor(e, r).enumerable; })), t.push.apply(t, o); } return t; }
 
 
@@ -10111,10 +10625,16 @@ function FreshBooksImport(_ref) {
               pm[p.id] = p;
             });
             keepExp = keepExp.map(function (e) {
-              return pm[e.id] && !e.account ? Object.assign({}, e, {
-                account: pm[e.id].account,
-                method: pm[e.id].method || e.method
-              }) : e;
+              var p = pm[e.id];
+              if (!p) return e;
+              var n = Object.assign({}, e);
+              if (p.account && !e.account) {
+                n.account = p.account;
+                n.method = p.method || e.method;
+              }
+              if (p.main && !e.main) n.main = p.main;
+              if (p.sub && !e.sub) n.sub = p.sub;
+              return n;
             });
             usedOld = {};
             newExp = r.expenses.map(function (e) {
@@ -10126,6 +10646,8 @@ function FreshBooksImport(_ref) {
               usedOld[o.id] = 1;
               return Object.assign({}, e, {
                 receipt: e.receipt || o.receipt || null,
+                main: e.main || o.main,
+                sub: e.sub || o.sub,
                 account: o.account && (!e.account || e.account === PAY_UNSET) ? o.account : e.account
               });
             });
@@ -10307,7 +10829,7 @@ function FreshBooksImport(_ref) {
       fontSize: 14,
       color: T.text
     }
-  }, React.createElement("div", null, "Customers: ", React.createElement("b", null, c.cust), " new", c.newFromInv ? " (" + c.newFromInv + " created from invoices)" : "", c.custSkip ? ", " + c.custSkip + " already in Books" : ""), React.createElement("div", null, "Invoices: ", React.createElement("b", null, c.inv), " new", c.invSkip ? ", " + c.invSkip + " already in Books" : "", c.invVoid ? ", " + c.invVoid + " voided (left out)" : ""), React.createElement("div", null, "Payments: ", React.createElement("b", null, c.pay), " recorded", c.paySkip ? ", " + c.paySkip + " for invoices not in this import (left out)" : ""), React.createElement("div", null, "Expenses: ", React.createElement("b", null, c.exp), " new", rep && files.expenses && oldFb > 0 && !res.done ? " (replacing " + oldFb + " from the earlier import)" : "", c.expSkip ? ", " + c.expSkip + " already in Books" : "", res.patch && res.patch.length ? ", " + res.patch.length + " existing ones get “paid from” filled in" : "")), c.paidNoPay > 0 && React.createElement("div", {
+  }, React.createElement("div", null, "Customers: ", React.createElement("b", null, c.cust), " new", c.newFromInv ? " (" + c.newFromInv + " created from invoices)" : "", c.custSkip ? ", " + c.custSkip + " already in Books" : ""), React.createElement("div", null, "Invoices: ", React.createElement("b", null, c.inv), " new", c.invSkip ? ", " + c.invSkip + " already in Books" : "", c.invVoid ? ", " + c.invVoid + " voided (left out)" : ""), React.createElement("div", null, "Payments: ", React.createElement("b", null, c.pay), " recorded", c.paySkip ? ", " + c.paySkip + " for invoices not in this import (left out)" : ""), React.createElement("div", null, "Expenses: ", React.createElement("b", null, c.exp), " new", rep && files.expenses && oldFb > 0 && !res.done ? " (replacing " + oldFb + " from the earlier import)" : "", c.expSkip ? ", " + c.expSkip + " already in Books" : "", res.patch && res.patch.length ? ", " + res.patch.length + " existing ones get “paid from” and type filled in" : "")), c.paidNoPay > 0 && React.createElement("div", {
     style: {
       marginTop: 10,
       fontSize: 12.5,
@@ -11535,6 +12057,18 @@ function ownKeys(e, r) { var t = Object.keys(e); if (Object.getOwnPropertySymbol
 
 
 
+function ownKeys(e, r) { var t = Object.keys(e); if (Object.getOwnPropertySymbols) { var o = Object.getOwnPropertySymbols(e); r && (o = o.filter(function (r) { return Object.getOwnPropertyDescriptor(e, r).enumerable; })), t.push.apply(t, o); } return t; }
+
+
+
+
+
+
+
+
+
+
+
 function Settings(_ref) {
   var data = _ref.data,
     save = _ref.save,
@@ -11568,6 +12102,10 @@ function Settings(_ref) {
     _useState12 = _slicedToArray(_useState11, 2),
     bkOpen = _useState12[0],
     setBkOpen = _useState12[1];
+  var _useState13 = useState(false),
+    _useState14 = _slicedToArray(_useState13, 2),
+    subOpen = _useState14[0],
+    setSubOpen = _useState14[1];
   useEffect(function () {
     listBackups().then(setSnaps);
   }, []);
@@ -11762,7 +12300,10 @@ function Settings(_ref) {
         setMsg("The accountant PIN must be different from your owner PIN.");
         return;
       }
-      save("settings", _objectSpread(_objectSpread({}, f), {}, {
+      save("settings", _objectSpread(_objectSpread(_objectSpread({}, f), ["bankSkip", "bankSkipPat", "payAccounts", "hiddenSubs", "customSubs"].reduce(function (o, k) {
+        if (data.settings[k] !== undefined) o[k] = data.settings[k];
+        return o;
+      }, {})), {}, {
         fyEndMonth: f.fyEndMonth || 9,
         nextNumber: parseInt(f.nextNumber) || 1,
         seqYear: f.seqYear || yy(todayStr()),
@@ -11942,7 +12483,35 @@ function Settings(_ref) {
   }, React.createElement(Ico, {
     n: "download",
     size: 16
-  }), " Import bank statement")), fbOpen && React.createElement(FreshBooksImport, {
+  }), " Import bank statement")), React.createElement(Card, {
+    style: {
+      marginBottom: 14
+    }
+  }, React.createElement("div", {
+    style: {
+      fontWeight: 700,
+      color: T.text,
+      marginBottom: 4
+    }
+  }, "Expense sub-categories"), React.createElement("div", {
+    style: {
+      fontSize: 13,
+      color: T.dim,
+      marginBottom: 12,
+      lineHeight: 1.5
+    }
+  }, "Each expense has a Type (Auto, Office, Contractors\u2026) and a sub-category (Gas, Software\u2026). Hide the sub-categories you do not use so the list stays short."), React.createElement(Btn, {
+    "data-subsettings": true,
+    onClick: function onClick() {
+      return setSubOpen(true);
+    }
+  }, "Show or hide sub-categories")), subOpen && React.createElement(SubCatManager, {
+    data: data,
+    save: save,
+    onClose: function onClose() {
+      return setSubOpen(false);
+    }
+  }), fbOpen && React.createElement(FreshBooksImport, {
     data: data,
     save: save,
     onClose: function onClose() {
