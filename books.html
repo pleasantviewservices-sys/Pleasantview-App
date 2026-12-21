@@ -1628,7 +1628,7 @@ var fmtDate = function fmtDate(s) {
   }) : "";
 };
 var uid = function uid() {
-  return Date.now() + Math.floor(Math.random() * 1000);
+  return Date.now() + Math.random();
 };
 var r2 = function r2(n) {
   return Math.round((Number(n) + Number.EPSILON) * 100) / 100;
@@ -8794,6 +8794,18 @@ var _excluded = ["isNew"];
 
 
 
+var _excluded = ["isNew"];
+
+
+
+
+
+
+
+
+
+
+
 function Expenses(_ref) {
   var data = _ref.data,
     save = _ref.save,
@@ -8874,12 +8886,19 @@ function Expenses(_ref) {
   }, 0));
   var groups = expDupes(data.expenses, data.settings.dupOk || []);
   var doKeep = function doKeep() {
-    var g = keep.g,
-      k = data.expenses.find(function (x) {
-        return x.id === keep.id;
-      });
-    var others = data.expenses.filter(function (x) {
-      return g.ids.indexOf(x.id) >= 0 && x.id !== keep.id;
+    var g = keep.g;
+    var inG = data.expenses.filter(function (x) {
+      return g.ids.indexOf(x.id) >= 0;
+    });
+    var k = inG.find(function (x) {
+      return x.id === keep.id;
+    });
+    if (!k) {
+      setKeep(null);
+      return;
+    }
+    var others = inG.filter(function (x) {
+      return x !== k;
     });
     var m = Object.assign({}, k);
     others.forEach(function (o) {
@@ -8887,14 +8906,10 @@ function Expenses(_ref) {
         if (!m[f] && o[f]) m[f] = o[f];
       });
     });
-    var drop = {};
-    others.forEach(function (o) {
-      drop[o.id] = 1;
-    });
     save("expenses", data.expenses.filter(function (x) {
-      return !drop[x.id];
+      return x === k || others.indexOf(x) < 0;
     }).map(function (x) {
-      return x.id === m.id ? m : x;
+      return x === k ? m : x;
     }));
     setKeep(null);
   };
@@ -13776,6 +13791,28 @@ function ownKeys(e, r) { var t = Object.keys(e); if (Object.getOwnPropertySymbol
 
 
 
+var _excluded = ["visitIds"];
+
+
+
+
+
+
+
+
+
+function ownKeys(e, r) { var t = Object.keys(e); if (Object.getOwnPropertySymbols) { var o = Object.getOwnPropertySymbols(e); r && (o = o.filter(function (r) { return Object.getOwnPropertyDescriptor(e, r).enumerable; })), t.push.apply(t, o); } return t; }
+
+
+
+
+
+
+
+
+
+
+
 function App() {
   var _useState = useState(function () {
       try {
@@ -13822,7 +13859,7 @@ function App() {
     rec = _useState16[0],
     setRec = _useState16[1];
   var loadAll = useCallback(_asyncToGenerator(_regenerator().m(function _callee() {
-    var _yield$Promise$all, _yield$Promise$all2, customers, invoices, expenses, settings, recurring, assets, journal, OLD, NEW, st0;
+    var _yield$Promise$all, _yield$Promise$all2, customers, invoices, expenses, settings, recurring, assets, journal, OLD, NEW, st0, seen, fixed, ex2;
     return _regenerator().w(function (_context) {
       while (1) switch (_context.n) {
         case 0:
@@ -13866,6 +13903,22 @@ function App() {
               })
             });
             saveShared(K.settings, settings);
+          }
+          seen = {};
+          fixed = false;
+          ex2 = (expenses || []).map(function (e) {
+            if (seen[e.id]) {
+              fixed = true;
+              return Object.assign({}, e, {
+                id: uid() + Math.random()
+              });
+            }
+            seen[e.id] = 1;
+            return e;
+          });
+          if (fixed) {
+            expenses = ex2;
+            saveShared(K.expenses, expenses);
           }
           setData({
             customers: customers || [],
